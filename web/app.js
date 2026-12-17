@@ -14,6 +14,7 @@ import { PublicClientApplication } from "@azure/msal-browser";
 const h = React.createElement;
 import { catalog, findTask } from "../catalog.mjs";
 import { readFile, graphImport } from "./files.js";
+import { normalizeReviewText, reviewMessage } from "./input.js";
 import { snapshotModes, convertSnapshot } from "../integrations/snapshots.mjs";
 import { formats, save, calendar } from "./reports.js";
 let config;
@@ -32,7 +33,8 @@ function App() {
     if (!lv || !spec?.[4]) return label;
     return spec[5].split("|")[spec[4].split("|").indexOf(label)] ?? label;
   };
-  const [source, edit] = useState("");
+  const [source, setSource] = useState("");
+  const edit = (value) => setSource(normalizeReviewText(value));
   const [snapshotInfo, setSnapshotInfo] = useState(null);
   const [items, show] = useState(null);
   const [busy, wait] = useState(false);
@@ -139,31 +141,7 @@ function App() {
       wait(false);
     }
   }
-  const msg =
-    status === 2
-      ? t(
-          "Import failed. Check access, format and file size.",
-          "Importēšana neizdevās. Pārbaudiet piekļuvi, formātu un izmēru.",
-        )
-      : status === 400
-        ? t(
-            "Check the input format, line lengths and example.",
-            "Pārbaudiet formātu, rindu garumu un piemēru.",
-          )
-        : status === 403
-          ? t(
-              "Ask IT to check your assigned role and license.",
-              "Lūdziet IT pārbaudīt piešķirto lomu un licenci.",
-            )
-          : [400, 422].includes(status)
-            ? t(
-                "Input blocked. Ask IT for a review.",
-                "Ievade bloķēta. Lūdziet IT veikt pārbaudi.",
-              )
-            : t(
-                "Request failed. Clear the session and sign in again or contact IT.",
-                "Pieprasījums neizdevās. Notīriet sesiju un piesakieties vēlreiz vai sazinieties ar IT.",
-              );
+  const msg = reviewMessage(status, lv);
   const titles = {
     vat: "PVN / VAT",
     gross: t("Gross", "Kopā"),

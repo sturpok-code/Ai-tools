@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild app.js redirect.js --bundle --minify --legal-comments=eof --outdir=public && node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.mjs')\""
+    "build": "esbuild app.js redirect.js --bundle --minify --legal-comments=eof --outdir=public && node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.mjs')\"",
+    "test": "node --test input.test.js"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.0.0",
@@ -15,6 +16,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.3"
   }
