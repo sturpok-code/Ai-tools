@@ -44,3 +44,7 @@ Files.Read.All and Mail.Read are broad delegated grants. The configured drive is
 ## Infrastructure and maintenance
 
 Select the entitled department from the grouped menu. Structured reviews give calculated metrics and screening flags. Supported JSON snapshots are converted in the browser and previewed in the editor. See [integration schemas](../integrations/README.md). AI evidence tools extract relevant source lines; they do not control production equipment. Structured calculations and imports are evaluation aids, not safety certification.
+
+## Input handling and tests
+
+The editor removes soft hyphens (U+00AD) on paste and file import before review. Other hidden control characters are still blocked by the API. DOCX inline tabs and line breaks are kept, but tab-stop definitions in paragraph properties are ignored. Invalid format (400), blocked content (422) and capacity limiting (429) have separate messages in English and Latvian. Run `npm test` in web/ for fictional import and interface-message regression tests.

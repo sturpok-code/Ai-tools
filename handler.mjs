@@ -5,6 +5,7 @@ import {
   tasks,
   policy,
   clean,
+  validSourceFormat,
   cleared,
   extract,
   guid,
@@ -227,9 +228,10 @@ export function buildHandler({
         if (
           !tasks.has(data.task) ||
           Object.keys(data).length !== 2 ||
-          !clean(data.source, 40000)
+          !validSourceFormat(data.source, 40000)
         )
           return end(400);
+        if (!clean(data.source, 40000)) return end(422);
         task = data.task;
         const [domain] = tasks.get(task);
         if (

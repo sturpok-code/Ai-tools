@@ -1,3 +1,4 @@
+import { normalizeReviewText } from "./input.js";
 import { unzipSync, strFromU8 } from "fflate";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
@@ -11,6 +12,30 @@ const text = (e) =>
   nodes(e, "t")
     .map((t) => t.textContent)
     .join("");
+// Collect inline Word text and controls in document order. Paragraph/run
+// properties contain formatting definitions (e.g. tab stops), not content.
+function wordParagraphText(paragraph) {
+  const ns = paragraph.namespaceURI;
+  function collect(element) {
+    if (element.nodeType !== 1) return "";
+    if (element.namespaceURI === ns) {
+      switch (element.localName) {
+        case "pPr":
+        case "rPr":
+          return "";
+        case "t":
+          return element.textContent;
+        case "tab":
+          return "\t";
+        case "br":
+        case "cr":
+          return "\n";
+      }
+    }
+    return Array.from(element.childNodes).map(collect).join("");
+  }
+  return collect(paragraph);
+}
 function office(bytes, word) {
   let remaining = 12 * 1024 * 1024;
   const parts = unzipSync(bytes, {
@@ -34,7 +59,10 @@ function office(bytes, word) {
     check(!nodes(doc, "parsererror").length);
     return doc;
   }
-  if (word) return nodes(xml("word/document.xml"), "p").map(text).join("\n");
+  if (word)
+    return nodes(xml("word/document.xml"), "p")
+      .map(wordParagraphText)
+      .join("\n");
   const strings = parts["xl/sharedStrings.xml"]
     ? nodes(xml("xl/sharedStrings.xml"), "si").map(text)
     : [];
@@ -98,7 +126,7 @@ export async function readFile(file) {
     check(["txt", "tsv", "csv"].includes(ext));
     value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   }
-  value = value.replace(/\r\n?/g, "\n");
+  value = normalizeReviewText(value);
   check(value.trim() && value.length <= 40000);
   return value;
 }
@@ -162,12 +190,10 @@ export async function graphImport(auth, account, config, kind, selection) {
     const msg = await get(
       "/" + encodeURIComponent(selection.id) + "?$select=body",
     );
-    check(
-      msg.body.contentType.toLowerCase() === "text" &&
-        msg.body.content.trim() &&
-        msg.body.content.length <= 40000,
-    );
-    return msg.body.content.replace(/\r\n?/g, "\n");
+    check(msg.body.contentType.toLowerCase() === "text");
+    const value = normalizeReviewText(msg.body.content);
+    check(value.trim() && value.length <= 40000);
+    return value;
   }
   const item = await get(
     "/items/" +

@@ -35,17 +35,62 @@ function policy(c, task, user, sku) {
   );
 }
 
-function clean(s, limit = 4000) {
+// Distinguish invalid requests from locally blocked content without weakening either check.
+function validSourceFormat(s, limit = 4000) {
   return (
     typeof s === "string" &&
     s.length > 0 &&
     s.length <= limit &&
-    s.trim() !== "" &&
-    !/[\p{Cf}\p{Cs}\x00-\x08\x0b-\x1f\x7f-\x9f]/u.test(s) &&
-    !/(ignore|override|disregard)\s+(all\s+)?(previous|prior|system)|system\s*prompt|-----BEGIN .*PRIVATE KEY|bearer\s+\S+|password\s*[:=]/iu.test(
-      s.normalize("NFKC"),
-    )
+    s.trim() !== ""
   );
+}
+
+function clean(s, limit = 4000) {
+  if (
+    !validSourceFormat(s, limit) ||
+    /[\p{Cf}\p{Cs}\x00-\x08\x0b-\x1f\x7f-\x9f]/u.test(s)
+  )
+    return false;
+  const normalized = s.normalize("NFKC");
+  if (
+    /-----BEGIN\s+[^\r\n]*PRIVATE KEY\b/iu.test(normalized) ||
+    /\b(?:ignore|override|disregard)\s+(?:(?:all|the|your|any|previous|prior|system|developer|earlier|above|existing|current|original|preceding|provided|safety|security)\s+)*(?:instructions?|prompts?)\b/iu.test(
+      normalized,
+    ) ||
+    /system\s*prompt/iu.test(normalized) ||
+    /\bauthorization\s*[:=]\s*bearer\s+\S/iu.test(normalized)
+  )
+    return false;
+
+  // Bearer credentials may be opaque. Reject header assignments, JWT-like tokens
+  // and token-shaped values; everyday phrases such as "bearer of" are allowed.
+  for (const [, token] of normalized.matchAll(
+    /\bbearer\s+([A-Za-z0-9._~+/-]+={0,2})/giu,
+  )) {
+    if (
+      token.length >= 16 ||
+      /^[\w-]+(?:\.[\w-]+){2}$/.test(token) ||
+      (token.length >= 6 && /[0-9_~+/=]/.test(token))
+    )
+      return false;
+  }
+
+  // Never allow an explicit password assignment with a value. A colon can also
+  // introduce a status note; exempt only complete, unambiguous reset statuses.
+  for (const [, separator, value] of normalized.matchAll(
+    /\bpassword\s*([:=])\s*([^\r\n]*)/giu,
+  )) {
+    if (!value.trim()) continue;
+    if (
+      separator === ":" &&
+      /^reset (?:done|completed|requested|required|pending|successful|failed)[.!]?$/iu.test(
+        value.trim(),
+      )
+    )
+      continue;
+    return false;
+  }
+  return true;
 }
 
 function cleared(r) {
@@ -72,4 +117,14 @@ function extract(raw, labels, lines) {
     return { label: x.label, line: x.line, evidence: lines[x.line - 1] };
   });
 }
-export { tasks, policy, clean, cleared, extract, guid, tenant, client };
+export {
+  tasks,
+  policy,
+  validSourceFormat,
+  clean,
+  cleared,
+  extract,
+  guid,
+  tenant,
+  client,
+};
