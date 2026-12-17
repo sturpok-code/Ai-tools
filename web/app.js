@@ -1,95 +1,688 @@
-import React,{useState} from 'react'
-import {createRoot} from 'react-dom/client'
-import {FluentProvider,webLightTheme,Button,Textarea,Select,Card,Title1} from '@fluentui/react-components'
-import {PublicClientApplication} from '@azure/msal-browser'
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  FluentProvider,
+  webLightTheme,
+  Button,
+  Textarea,
+  Select,
+  Card,
+  Title1,
+} from "@fluentui/react-components";
+import { PublicClientApplication } from "@azure/msal-browser";
 
-const h=React.createElement
-const choices=[
- ['legal.clauses','Legal · Contract obligations and dates','Juridiskie jautājumi · Līguma saistības un termiņi'],
- ['legal.privacy','Legal · Data protection','Juridiskie jautājumi · Datu aizsardzība'],
- ['finance.invoice','Finance · Invoice details','Finanses · Rēķina dati'],
- ['finance.budget','Finance · Budget variances','Finanses · Budžeta novirzes'],
- ['project.status','Projects · Progress and decisions','Projekti · Progress un lēmumi'],
- ['project.risks','Projects · Risks and dependencies','Projekti · Riski un atkarības']
-]
-const translations=['saistība','termiņš','atbildība','izbeigšana','personas dati','glabāšana','nodošana','piekrišana','piegādātājs','summa','apmaksas termiņš','neatbilstība','prognoze','faktiskais rādītājs','novirze','pieņēmums','atskaites punkts','šķērslis','atbildīgais','lēmums','risks','ietekme','mazināšanas pasākumi','atkarība']
-const labels='obligation|deadline|liability|termination|personal data|retention|transfer|consent|supplier|amount|due date|discrepancy|forecast|actual|variance|assumption|milestone|blocker|owner|decision|risk|impact|mitigation|dependency'.split('|')
-let auth,scopes
+const h = React.createElement;
+import { catalog, findTask } from "../catalog.mjs";
+import { readFile, graphImport } from "./files.js";
+import { snapshotModes, convertSnapshot } from "../integrations/snapshots.mjs";
+import { formats, save, calendar } from "./reports.js";
+let config;
+let auth, scopes;
 
-function App(){
- const [lv,language]=useState(navigator.language.startsWith('lv'))
- const t=(en,la)=>lv?la:en
- const [account,setAccount]=useState(null)
- const [task,choose]=useState(choices[0][0])
- const [source,edit]=useState('')
- const [items,show]=useState(null)
- const [busy,wait]=useState(false)
- const [status,report]=useState(0)
- const reset=()=>{show(null);report(0)}
- const clear=()=>{reset();edit('')}
- async function act(action){
-   if(busy)return
-   reset();wait(true)
-   try{
-     if(action==='sign'){
-       const result=await auth.loginPopup({scopes,prompt:'select_account'})
-       setAccount(result.account)
-       return
-     }
-     if(action==='clear'){
-       clear();setAccount(null)
-       await auth.clearCache({account})
-       return
-     }
-     const token=await auth.acquireTokenSilent({scopes,account})
-     const response=await fetch('/review',{method:'POST',redirect:'error',cache:'no-store',
-       credentials:'omit',signal:AbortSignal.timeout(60000),
-       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken},
-       body:JSON.stringify({task,source})})
-     if(!response.ok){report(response.status);return}
-     const result=await response.json()
-     if(result.reviewRequired!==true||!Array.isArray(result.items))throw Error()
-     show(result.items)
-   }catch{report(1)}finally{wait(false)}
- }
- const msg=status===403?t('Ask IT to check your assigned role and license.','Lūdziet IT pārbaudīt piešķirto lomu un licenci.'):
-   [400,422].includes(status)?t('Input blocked. Ask IT for a review.','Ievade bloķēta. Lūdziet IT veikt pārbaudi.'):
-   t('Request failed. Clear the session and sign in again or contact IT.','Pieprasījums neizdevās. Notīriet sesiju un piesakieties vēlreiz vai sazinieties ar IT.')
- const button=(label,fn,primary=false,disabled=false)=>h(Button,{appearance:primary?'primary':'secondary',disabled:busy||disabled,onClick:fn},label)
- return h(FluentProvider,{theme:webLightTheme,lang:lv?'lv':'en'},
-   h('main',{style:{maxWidth:760,margin:'4vh auto',padding:16}},
-    h(Card,{style:{padding:24,gap:16}},
-     h('div',null,button(lv?'English':'Latviski',()=>language(!lv))),
-     h(Title1,{as:'h1'},t('Document review','Dokumentu pārbaude')),
-     h('p',null,t('Pilot · Use fictional data only. Azure checks and processes the text. Verify every finding against the original.','Izmēģinājums · Izmantojiet tikai izdomātus datus. Azure pārbauda un apstrādā tekstu. Salīdziniet katru rezultātu ar oriģinālu.')),
-     !account?button(t('Sign in with Microsoft','Pieteikties ar Microsoft'),()=>act('sign'),true):
-     h(React.Fragment,null,
-       h('div',null,account.username,' ',button(t('Clear local session','Notīrīt vietējo sesiju'),()=>act('clear'))),
-       h('label',{htmlFor:'task'},t('1. Choose a review','1. Izvēlieties pārbaudi')),
-       h(Select,{id:'task',disabled:busy,value:task,onChange:e=>{clear();choose(e.target.value)}},
-         ...choices.map(([id,en,la])=>h('option',{key:id,value:id},t(en,la)))),
-       h('label',{htmlFor:'source'},t('2. Paste text, one fact per line','2. Ielīmējiet tekstu, katru faktu savā rindā')),
-       h(Textarea,{id:'source',disabled:busy,rows:9,maxLength:4000,spellCheck:false,autoComplete:'off',value:source,onChange:e=>{reset();edit(e.target.value)}}),
-       h('div',null,source.length+' / 4000'),
-       button(t('Review text','Pārbaudīt tekstu'),()=>act('review'),true,!source.trim()),
-       button(t('Clear text and findings','Dzēst tekstu un rezultātus'),clear)),
-     h('div',{'aria-live':'polite'},busy?t('Working…','Apstrādā…'):status?msg:items?
-       t('Suggested matches','Iespējamās atbilstības')+' · '+items.length:''),
-     ...(items||[]).map(({line,label,evidence},i)=>h('section',{key:i},
-       h('strong',null,t('Line ','Rinda ')+line+' · '+t(label,translations[labels.indexOf(label)]||label)),
-       h('p',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}},evidence)))
-    )))
+function App() {
+  const [lv, language] = useState(navigator.language.startsWith("lv"));
+  const t = (en, la) => (lv ? la : en);
+  const [account, setAccount] = useState(null);
+  const [access, setAccess] = useState({ available: [] });
+  const [remote, setRemote] = useState(null);
+  const choices = catalog.filter((x) => access.available.includes(x[0]));
+  const [task, choose] = useState("");
+  const spec = findTask(task);
+  const translate = (label) => {
+    if (!lv || !spec?.[4]) return label;
+    return spec[5].split("|")[spec[4].split("|").indexOf(label)] ?? label;
+  };
+  const [source, edit] = useState("");
+  const [snapshotInfo, setSnapshotInfo] = useState(null);
+  const [items, show] = useState(null);
+  const [busy, wait] = useState(false);
+  const [status, report] = useState(0);
+  const reset = () => {
+    show(null);
+    report(0);
+  };
+  const clear = () => {
+    reset();
+    edit("");
+    setSnapshotInfo(null);
+    setRemote(null);
+  };
+  async function post(url, data, user) {
+    const token = await auth.acquireTokenSilent({ scopes, account: user });
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      credentials: "omit",
+      signal: AbortSignal.timeout(660000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token.accessToken,
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw Object.assign(Error(), { status: response.status });
+    return response.json();
+  }
+  async function act(action, arg) {
+    if (busy) return;
+    if (action !== "refresh") reset();
+    wait(true);
+    try {
+      if (action === "sign") {
+        const result = await auth.loginPopup({
+          scopes,
+          prompt: "select_account",
+        });
+        const grants = await post("/access", {}, result.account);
+        choose(grants.available[0]);
+        setAccess(grants);
+        setAccount(result.account);
+        return;
+      }
+      if (action === "clear") {
+        clear();
+        setAccount(null);
+        setAccess({ available: [] });
+        choose("");
+        await auth.clearCache({ account });
+        return;
+      }
+      if (action === "file") {
+        clear();
+        if (arg.name.toLowerCase().endsWith(".json")) {
+          if (!snapshotModes[task] || arg.size > 1024 * 1024) throw Error();
+          const envelope = JSON.parse(
+            (await arg.text()).replace(/^\uFEFF/, ""),
+          );
+          edit(convertSnapshot(task, envelope));
+          setSnapshotInfo({ mode: envelope.mode, asOf: envelope.asOf });
+        } else edit(await readFile(arg));
+        return;
+      }
+      if (action === "list") {
+        setRemote(null);
+        setRemote({
+          kind: arg,
+          files: await graphImport(auth, account, config, arg),
+        });
+        return;
+      }
+      if (action === "import") {
+        clear();
+        edit(await graphImport(auth, account, config, remote.kind, arg));
+        return;
+      }
+      if (action === "refresh") {
+        const grants = await post("/access", {}, account);
+        setAccess(grants);
+        if (!grants.available.includes(task)) {
+          clear();
+          choose(grants.available[0]);
+        }
+        return;
+      }
+      const result = await post("/review", { task, source }, account);
+      if (result.reviewRequired !== true || !Array.isArray(result.items))
+        throw Error();
+      show(result.items);
+    } catch (e) {
+      if (e.status === 403) {
+        clear();
+        setAccount(null);
+        setAccess({ available: [] });
+        choose("");
+        await auth.clearCache().catch(() => {});
+      }
+      report(e.status ?? (["file", "list", "import"].includes(action) ? 2 : 1));
+    } finally {
+      wait(false);
+    }
+  }
+  const msg =
+    status === 2
+      ? t(
+          "Import failed. Check access, format and file size.",
+          "Importēšana neizdevās. Pārbaudiet piekļuvi, formātu un izmēru.",
+        )
+      : status === 400
+        ? t(
+            "Check the input format, line lengths and example.",
+            "Pārbaudiet formātu, rindu garumu un piemēru.",
+          )
+        : status === 403
+          ? t(
+              "Ask IT to check your assigned role and license.",
+              "Lūdziet IT pārbaudīt piešķirto lomu un licenci.",
+            )
+          : [400, 422].includes(status)
+            ? t(
+                "Input blocked. Ask IT for a review.",
+                "Ievade bloķēta. Lūdziet IT veikt pārbaudi.",
+              )
+            : t(
+                "Request failed. Clear the session and sign in again or contact IT.",
+                "Pieprasījums neizdevās. Notīriet sesiju un piesakieties vēlreiz vai sazinieties ar IT.",
+              );
+  const titles = {
+    vat: "PVN / VAT",
+    gross: t("Gross", "Kopā"),
+    total: t("Total", "Kopā"),
+    delta: t("Actual − target", "Faktiskais − plāns"),
+    reminder: t("Reminder", "Atgādinājums"),
+    duplicate: t("Possible duplicate", "Iespējams dublikāts"),
+    cpuPct: t("CPU %", "CPU %"),
+    memoryPct: t("Memory %", "RAM %"),
+    diskPct: t("Disk %", "Disks %"),
+    screening: t("Screening", "Pārbaude"),
+    ageDays: t("Age (days)", "Vecums (dienas)"),
+    needed: t("Needed", "Nepieciešami"),
+    failed: t("Failed", "Neizdevās"),
+    windowsClass: t("Windows build group", "Windows būvējuma grupa"),
+    remainingDays: t("Days remaining", "Atlikušās dienas"),
+    availabilityPct: t("Availability %", "Pieejamība %"),
+    missed: t("Missed", "Neizpildīti"),
+    chargePct: t("Charge %", "Uzlāde %"),
+    runtimeMinutes: t("Runtime (min)", "Darbības laiks (min)"),
+    unassigned: t("Unassigned seats", "Nepiešķirtas licences"),
+    assignedWithoutActivity: t(
+      "Assigned without activity",
+      "Piešķirtas bez aktivitātes",
+    ),
+    unassignedMonthlyEUR: t(
+      "Unassigned cost EUR/month",
+      "Nepiešķirto izmaksas EUR/mēn.",
+    ),
+    monthsToFull: t("Months to full", "Mēneši līdz pilnai ietilpībai"),
+    warrantyDays: t("Warranty days", "Garantijas dienas"),
+    replacementDays: t("Replacement days", "Dienas līdz nomaiņai"),
+    downtimeHours: t("Downtime hours", "Dīkstāves stundas"),
+    failures: t("Failures", "Atteices"),
+    meanOperatingHoursPerFailure: t(
+      "Operating hours per failure",
+      "Darbības stundas uz atteici",
+    ),
+    shortfallNow: t("Shortfall now", "Pašreizējais deficīts"),
+    shortfallAfterIncoming: t(
+      "Shortfall after incoming stock",
+      "Deficīts pēc piegādes",
+    ),
+    energyCostEUR: t("Energy cost EUR", "Elektroenerģijas izmaksas EUR"),
+    slaPct: t("SLA %", "SLA %"),
+    repairScenarioEUR: t("Repair scenario EUR", "Remonta scenārijs EUR"),
+    replacementScenarioEUR: t(
+      "Replacement scenario EUR",
+      "Nomaiņas scenārijs EUR",
+    ),
+    lowerCost: t("Lower modelled cost", "Zemākās modelētās izmaksas"),
+  };
+  const statuses = {
+    review: t("Review needed", "Jāpārbauda"),
+    ok: t("Within screening threshold", "Iekļaujas pārbaudes slieksnī"),
+  };
+  const roles = {
+    Legal: t("Legal", "Juridiskie jautājumi"),
+    Finance: t("Finance", "Finanses"),
+    Project: t("Projects", "Projekti"),
+    Procurement: t("Procurement", "Iepirkumi"),
+    IT: "IT",
+    Management: t("Management", "Vadība"),
+    Infrastructure: t("IT infrastructure", "IT infrastruktūra"),
+    Maintenance: t("Physical maintenance", "Iekārtu apkope"),
+  };
+  const describe = (x) =>
+    [
+      x.line ? "#" + x.line : "",
+      translate(x.label),
+      ...Object.keys(titles)
+        .filter((k) => x[k] !== undefined && x[k] !== false)
+        .map(
+          (k) =>
+            titles[k] +
+            (x[k] === true
+              ? ""
+              : " " + (k === "screening" ? statuses[x[k]] : x[k])),
+        ),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const span = items?.[0]?.start
+    ? [
+        Math.min(...items.map((x) => Date.parse(x.start))),
+        Math.max(...items.map((x) => Date.parse(x.end))) + 86400000,
+      ]
+    : null;
+  const button = (label, fn, primary = false, disabled = false) =>
+    h(
+      Button,
+      {
+        appearance: primary ? "primary" : "secondary",
+        disabled: busy || disabled,
+        onClick: fn,
+      },
+      label,
+    );
+  return h(
+    FluentProvider,
+    { theme: webLightTheme, lang: lv ? "lv" : "en" },
+    h(
+      "main",
+      { style: { maxWidth: 900, margin: "4vh auto", padding: 16 } },
+      h(
+        Card,
+        { style: { padding: 24, gap: 16 } },
+        h(
+          "div",
+          null,
+          button(lv ? "English" : "Latviski", () => language(!lv)),
+        ),
+        h(
+          Title1,
+          { as: "h1" },
+          t("MI Tools · Review workspace", "MI Tools · Pārbaudes"),
+        ),
+        h(
+          "p",
+          null,
+          t(
+            "Pilot · Use fictional data only. AI reviews send text to Azure. Verify every finding against the original.",
+            "Izmēģinājums · Izmantojiet tikai izdomātus datus. MI pārbaudēm teksts tiek sūtīts uz Azure. Salīdziniet katru rezultātu ar oriģinālu.",
+          ),
+        ),
+        !account
+          ? button(
+              t("Sign in with Microsoft", "Pieteikties ar Microsoft"),
+              () => act("sign"),
+              true,
+            )
+          : h(
+              React.Fragment,
+              null,
+              h(
+                "div",
+                null,
+                account.username,
+                " ",
+                config.teamsRecipient &&
+                  h(
+                    "a",
+                    {
+                      target: "_blank",
+                      rel: "noreferrer noopener",
+                      href:
+                        "https://teams.microsoft.com/l/chat/0/0?tenantId=" +
+                        encodeURIComponent(config.tenantId) +
+                        "&users=" +
+                        encodeURIComponent(config.teamsRecipient) +
+                        "&message=" +
+                        encodeURIComponent(location.origin + "/"),
+                    },
+                    t(
+                      "Open Teams with app link",
+                      "Atvērt Teams ar lietotnes saiti",
+                    ),
+                  ),
+                " ",
+                button(t("Clear local session", "Notīrīt vietējo sesiju"), () =>
+                  act("clear"),
+                ),
+              ),
+              h(
+                "label",
+                { htmlFor: "task" },
+                t("1. Choose a review", "1. Izvēlieties pārbaudi"),
+              ),
+              h(
+                Select,
+                {
+                  id: "task",
+                  disabled: busy,
+                  value: task,
+                  onChange: (e) => {
+                    clear();
+                    choose(e.target.value);
+                  },
+                },
+                ...Array.from(new Set(choices.map((x) => x[1]))).map((role) =>
+                  h(
+                    "optgroup",
+                    { key: role, label: roles[role] ?? role },
+                    ...choices
+                      .filter((x) => x[1] === role)
+                      .map(([id, , en, la]) =>
+                        h("option", { key: id, value: id }, t(en, la)),
+                      ),
+                  ),
+                ),
+              ),
+              h(
+                "label",
+                { htmlFor: "source" },
+                t(
+                  "2. Paste or import text",
+                  "2. Ielīmējiet vai importējiet tekstu",
+                ),
+              ),
+              h(
+                "div",
+                null,
+                h("input", {
+                  type: "file",
+                  disabled: busy,
+                  accept:
+                    ".pdf,.docx,.xlsx,.txt,.csv,.tsv" +
+                    (snapshotModes[task] ? ",.json" : ""),
+                  onChange: (e) => {
+                    const f = e.target.files[0];
+                    e.target.value = "";
+                    if (f) act("file", f);
+                  },
+                }),
+                h(
+                  "p",
+                  null,
+                  t(
+                    "5 MiB max. XLSX reads sheet1.xml, raw values only. Check extracted text before review. Import replaces text.",
+                    "Līdz 5 MiB. XLSX nolasa tikai sheet1.xml vērtības. Imports aizstāj tekstu. Pārbaudiet rezultātu.",
+                  ),
+                ),
+                snapshotModes[task] &&
+                  h(
+                    "p",
+                    null,
+                    t(
+                      "Optional JSON snapshot adapter: ",
+                      "Papildu JSON datu imports: ",
+                    ) +
+                      snapshotModes[task] +
+                      ". " +
+                      t(
+                        "Use the documented export schema. Check the report date and coverage before review.",
+                        "Izmantojiet dokumentēto shēmu. Pārbaudiet pārskata datumu un tvērumu.",
+                      ),
+                  ),
+                config.oneDrive === true &&
+                  button("OneDrive", () => act("list", "drive")),
+                config.driveId &&
+                  button("SharePoint", () => act("list", "sharepoint")),
+                config.outlook === true &&
+                  button("Outlook", () => act("list", "mail")),
+                remote &&
+                  h(
+                    "div",
+                    null,
+                    remote.files.length
+                      ? remote.files.map((f) =>
+                          h(
+                            "div",
+                            { key: f.id },
+                            button(f.name || "—", () => act("import", f)),
+                          ),
+                        )
+                      : t("No matching files", "Nav atbilstošu failu"),
+                  ),
+              ),
+              formats[task]
+                ? h(
+                    "div",
+                    null,
+                    h("strong", null, formats[task][Number(lv)]),
+                    h(
+                      "p",
+                      null,
+                      t(
+                        "Use the example format. Tabs also work as column separators. No header row.",
+                        "Izmantojiet parauga formātu. Kolonnas var atdalīt arī ar tabulāciju. Bez virsrakstu rindas.",
+                      ),
+                    ),
+                    h("pre", { style: { whiteSpace: "pre-wrap" } }, spec[5]),
+                    button(
+                      t("Use example", "Ievietot piemēru"),
+                      () => {
+                        reset();
+                        setSnapshotInfo(null);
+                        edit(spec[5]);
+                      },
+                      false,
+                      !!source,
+                    ),
+                  )
+                : h(
+                    "div",
+                    null,
+                    t(
+                      "Azure AI · One fact per line, up to 4,000 characters per line.",
+                      "Azure AI · Viens fakts rindā, līdz 4000 rakstzīmēm rindā.",
+                    ),
+                  ),
+              h(Textarea, {
+                id: "source",
+                disabled: busy,
+                rows: 9,
+                maxLength: 40000,
+                spellCheck: false,
+                autoComplete: "off",
+                value: source,
+                onChange: (e) => {
+                  reset();
+                  setSnapshotInfo(null);
+                  edit(e.target.value);
+                },
+              }),
+              snapshotInfo &&
+                h(
+                  "p",
+                  null,
+                  t(
+                    "Operator-declared snapshot date (UTC)",
+                    "Operatora norādītais datu datums (UTC)",
+                  ) +
+                    " · " +
+                    snapshotInfo.asOf +
+                    " · " +
+                    snapshotInfo.mode,
+                ),
+              h("div", null, source.length + " / 40000"),
+              button(
+                t("Review text", "Pārbaudīt tekstu"),
+                () => act("review"),
+                true,
+                !source.trim(),
+              ),
+              button(
+                t("Clear text and findings", "Dzēst tekstu un rezultātus"),
+                clear,
+              ),
+            ),
+        h(
+          "div",
+          { "aria-live": "polite" },
+          busy
+            ? t("Working…", "Apstrādā…")
+            : status
+              ? msg
+              : items
+                ? (formats[task]
+                    ? t("Results", "Rezultāti")
+                    : t("Suggested matches", "Iespējamās atbilstības")) +
+                  " · " +
+                  items.length
+                : "",
+        ),
+        items?.some((x) => x.screening) &&
+          h(
+            "p",
+            null,
+            t("Rows requiring review", "Jāpārbauda rindas") +
+              " · " +
+              items.filter((x) => x.screening === "review").length +
+              " / " +
+              items.length,
+          ),
+        items &&
+          task === "management.kpi" &&
+          h(
+            "div",
+            null,
+            t(
+              "Above / equal / below target",
+              "Virs mērķa / atbilst / zem mērķa",
+            ),
+            " · ",
+            [1, 0, -1]
+              .map(
+                (n) =>
+                  items.filter((x) => Math.sign(Number(x.delta)) === n).length,
+              )
+              .join(" / "),
+          ),
+        items &&
+          task === "it.assets" &&
+          h(
+            "div",
+            null,
+            ...Array.from(
+              items.reduce((map, x) => {
+                const state = x.evidence.split(/[|\t]/)[2].trim();
+                map.set(state, (map.get(state) || 0) + 1);
+                return map;
+              }, new Map()),
+              ([state, total]) => h("p", { key: state }, state + " · " + total),
+            ),
+          ),
+        items &&
+          button(
+            t("Download report (.txt)", "Lejupielādēt pārskatu (.txt)"),
+            () =>
+              save(
+                task + ".txt",
+                [
+                  spec[lv ? 3 : 2],
+                  new Date().toISOString(),
+                  ...(snapshotInfo
+                    ? [
+                        t(
+                          "Operator-declared snapshot date",
+                          "Operatora norādītais datu datums",
+                        ) +
+                          ": " +
+                          snapshotInfo.asOf +
+                          " · " +
+                          snapshotInfo.mode,
+                      ]
+                    : []),
+                  t("Verify against original", "Salīdziniet ar oriģinālu"),
+                  ...items.map((x) => describe(x) + "\n" + x.evidence),
+                ].join("\n\n"),
+              ),
+          ),
+        items?.[0]?.reminder &&
+          button(t("Calendar (.ics)", "Kalendārs (.ics)"), () =>
+            calendar(items),
+          ),
+        ...(items || []).map((x, i) =>
+          h(
+            "section",
+            {
+              key: i,
+              style: {
+                padding: 12,
+                borderLeft:
+                  "4px solid " +
+                  (x.duplicate || x.screening === "review"
+                    ? "#ac4500"
+                    : "#00736b"),
+                background: "#f4f8fa",
+                overflowWrap: "anywhere",
+              },
+            },
+            h("strong", null, describe(x)),
+            span &&
+              h(
+                "div",
+                { style: { background: "#d9e3ed" } },
+                h("div", {
+                  style: {
+                    height: 14,
+                    background: "#00736b",
+                    marginLeft:
+                      (100 * (Date.parse(x.start) - span[0])) /
+                        (span[1] - span[0]) +
+                      "%",
+                    width:
+                      (100 *
+                        (Date.parse(x.end) + 86400000 - Date.parse(x.start))) /
+                        (span[1] - span[0]) +
+                      "%",
+                  },
+                }),
+              ),
+            h("p", { style: { whiteSpace: "pre-wrap" } }, x.evidence),
+          ),
+        ),
+        account &&
+          access.history &&
+          h(
+            "details",
+            null,
+            h("summary", null, t("Review activity", "Pārbaužu vēsture")),
+            button(t("Refresh", "Atjaunināt"), () => act("refresh")),
+            ...access.history.recent.map((x, i) =>
+              h(
+                "p",
+                { key: i },
+                new Date(x.at).toLocaleString() +
+                  " · " +
+                  x.task +
+                  " · " +
+                  x.matches,
+              ),
+            ),
+            access.history.totals.length > 0 &&
+              h(
+                "h3",
+                null,
+                t(
+                  "Admin · runs by task (30 days)",
+                  "Administrators · pārbaudes 30 dienās",
+                ),
+              ),
+            ...access.history.totals.map((x) =>
+              h("p", { key: x.task }, x.task + " · " + x.runs),
+            ),
+          ),
+      ),
+    ),
+  );
 }
 
-async function start(){
- const r=await fetch('/config.json',{cache:'no-store',redirect:'error'})
- if(!r.ok||location.protocol!=='https:')throw Error()
- const {tenantId,clientId,apiId}=await r.json()
- if(![tenantId,clientId,apiId].every(v=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)))throw Error()
- scopes=['api://'+apiId+'/MI.Run']
- auth=new PublicClientApplication({auth:{clientId,authority:'https://login.microsoftonline.com/'+tenantId,
-   redirectUri:location.origin+'/redirect.html'},cache:{cacheLocation:'memoryStorage'}})
- await auth.initialize()
- createRoot(document.getElementById('root')).render(h(App))
+async function start() {
+  const r = await fetch("/config.json", {
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!r.ok || location.protocol !== "https:") throw Error();
+  config = await r.json();
+  const { tenantId, clientId, apiId } = config;
+  if (
+    ![tenantId, clientId, apiId].every((v) =>
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v),
+    )
+  )
+    throw Error();
+  scopes = ["api://" + apiId + "/MI.Run"];
+  auth = new PublicClientApplication({
+    auth: {
+      clientId,
+      authority: "https://login.microsoftonline.com/" + tenantId,
+      redirectUri: location.origin + "/redirect.html",
+    },
+    cache: { cacheLocation: "memoryStorage" },
+  });
+  await auth.initialize();
+  createRoot(document.getElementById("root")).render(h(App));
 }
-start().catch(()=>{document.getElementById('root').textContent='Contact IT · Sazinieties ar IT'})
+start().catch(() => {
+  document.getElementById("root").textContent =
+    "Contact IT · Sazinieties ar IT";
+});
