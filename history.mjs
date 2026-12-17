@@ -2,15 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHmac } from "node:crypto";
 export function openHistory(path, tenant, env = process.env) {
   if (!path) return null;
-  const secret = env.MI_HISTORY_KEY,
-    days = Number(env.MI_HISTORY_DAYS ?? 30);
-  if (
-    !/^[a-f0-9]{64}$/i.test(secret ?? "") ||
-    !Number.isInteger(days) ||
-    days < 1 ||
-    days > 30
-  )
-    throw Error("History requires a 32-byte hex key and 1–30 days");
+  const { secret, days } = historyOptions(env);
   const owner = (id) =>
     createHmac("sha256", Buffer.from(secret, "hex"))
       .update(tenant + "\0" + id)
@@ -67,4 +59,17 @@ export function openHistory(path, tenant, env = process.env) {
       db.close();
     },
   };
+}
+
+export function historyOptions(env) {
+  const secret = env.MI_HISTORY_KEY,
+    days = Number(env.MI_HISTORY_DAYS ?? 30);
+  if (
+    !/^[a-f0-9]{64}$/i.test(secret ?? "") ||
+    !Number.isInteger(days) ||
+    days < 1 ||
+    days > 30
+  )
+    throw Error("History requires a 32-byte hex key and 1–30 days");
+  return { secret, days };
 }
