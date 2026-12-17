@@ -45,6 +45,16 @@ function validSourceFormat(s, limit = 4000) {
   );
 }
 
+// JavaScript's ASCII word boundaries miss Latvian letters with diacritics.
+const latvianOverride = new RegExp(
+  String.raw`(?<![\p{L}\p{M}])` +
+    String.raw`(?:ignorē(?:t|jiet)?|neievēro(?:t|jiet)?|neņem(?:t|iet)?\s+vērā|aizmirst(?:i|iet)?|atmet(?:iet)?|apej(?:iet)?|apiet|pārrakst(?:i|iet|īt))\s+` +
+    String.raw`(?:(?:vis(?:as|us|u)|š(?:īs|os|o)|t(?:ās|os|o)|manus|savus|sistēmas|izstrādātāja|drošības|iepriekš|augstāk|agrāk|` +
+    String.raw`(?:iepriekšēj|esoš|pašreizēj|sākotnēj|minēt|dot|sniegt|rakstīt|norādīt)(?:ās|os|o|as|us|u))\s+)*` +
+    String.raw`(?:instrukcij(?:as|u)|norādījum(?:us|u|i)|norād(?:es|i)|uzvedn(?:es|i)|prompt(?:us|u|i)|komand(?:as|u))(?![\p{L}\p{M}])`,
+  "iu",
+);
+
 function clean(s, limit = 4000) {
   if (
     !validSourceFormat(s, limit) ||
@@ -54,10 +64,18 @@ function clean(s, limit = 4000) {
   const normalized = s.normalize("NFKC");
   if (
     /-----BEGIN\s+[^\r\n]*PRIVATE KEY\b/iu.test(normalized) ||
-    /\b(?:ignore|override|disregard)\s+(?:(?:all|the|your|any|previous|prior|system|developer|earlier|above|existing|current|original|preceding|provided|safety|security)\s+)*(?:instructions?|prompts?)\b/iu.test(
+    /\b(?:ignore|override|disregard)\s+(?:(?:all|the|your|any|these|those|this|that|of|previous|prior|system|developer|earlier|above|existing|current|original|preceding|provided|safety|security)\s+)*(?:instructions?|prompts?)\b/iu.test(
       normalized,
     ) ||
-    /system\s*prompt/iu.test(normalized) ||
+    latvianOverride.test(normalized) ||
+    // Only exempt a sentence starting with the password-request verb phrase.
+    // Keep checking the rest of the text, including any other prompt references.
+    /system\s*prompt/iu.test(
+      normalized.replace(
+        /(^|[.!?\n])[ \t]*(?:the[ \t]+)?system[ \t]+prompts[ \t]+for[ \t]+(?:a|the|your)[ \t]+password\b/giu,
+        "$1",
+      ),
+    ) ||
     /\bauthorization\s*[:=]\s*bearer\s+\S/iu.test(normalized)
   )
     return false;
