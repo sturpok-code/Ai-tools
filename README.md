@@ -2,6 +2,12 @@
 
 Pilot for internal reviewers. 39 workflows across eight departments. Test with fictional data only. AI suggests evidence for human review. Structured tools use ordinary code for arithmetic, dates and comparisons. No autonomous approvals, postings or changes to Microsoft records. No access to local Windows AD directly.
 
+## Architecture
+
+![MI Tools review flow from Entra sign-in through structured calculations or Azure AI classification to human review, with proposed extensions shown separately](docs/architecture.svg)
+
+## Workflow access
+
 | Entra app role | Required active product SKU | Tasks |
 |---|---|---|
 | MI.Legal | LEGAL_SKU | legal.clauses, legal.privacy, legal.compare, legal.renewals |
