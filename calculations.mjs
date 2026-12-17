@@ -1,3 +1,4 @@
+import { calculateInfrastructure } from "./infrastructure.mjs";
 import { diffLines } from "diff";
 
 function requireValid(value) {
@@ -23,6 +24,8 @@ function date(s) {
   return Date.parse(s);
 }
 export function calculate(task, source) {
+  if (task.startsWith("infra.") || task.startsWith("maint."))
+    return calculateInfrastructure(task, source);
   if (task === "legal.compare") {
     const parts = source.split(/\n---\n/);
     requireValid(parts.length === 2 && parts.every((x) => x.trim()));

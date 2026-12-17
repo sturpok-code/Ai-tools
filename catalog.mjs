@@ -1,3 +1,4 @@
+import { infrastructureCatalog } from "./infrastructure-catalog.mjs";
 // ID, application role suffix, titles, evidence labels or structured input example.
 export const catalog = [
   [
@@ -152,5 +153,6 @@ export const catalog = [
     "achievement|risk|decision|priority|metric",
     "sasniegums|risks|lēmums|prioritāte|rādītājs",
   ],
+  ...infrastructureCatalog,
 ];
 export const findTask = (id) => catalog.find((row) => row[0] === id);

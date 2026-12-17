@@ -1,4 +1,6 @@
+import { infraFormats } from "../infrastructure-catalog.mjs";
 export const formats = {
+  ...infraFormats,
   "legal.compare": [
     "Old version, then --- on its own line, then new version",
     "Vecā versija, atsevišķā rindā --- un jaunā versija",
@@ -49,10 +51,10 @@ export function calendar(items) {
       "UID:" + crypto.randomUUID() + "@mi-tools",
       "DTSTAMP:" + stamp,
       "DTSTART;VALUE=DATE:" + day(x.reminder),
-      "SUMMARY:Contract notice / Liguma termins " + x.line,
+      "SUMMARY:Review reminder / Atgadinajums " + x.line,
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
-      "DESCRIPTION:Contract notice",
+      "DESCRIPTION:Verify the approved record",
       "TRIGGER:PT0S",
       "END:VALARM",
       "END:VEVENT",

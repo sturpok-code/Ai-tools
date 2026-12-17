@@ -40,3 +40,7 @@ Enable each browser setting only after internal approval. Configure delegated pe
 Files.Read.All and Mail.Read are broad delegated grants. The configured drive is a UI selection, not a permission boundary. Disable optional features and revoke their grants if the scopes are inappropriate. The file reader accepts HTTPS download hosts ending in .sharepoint.com. Keep temporary download URLs out of logs. Test popups, consent, denied items, network timeouts, licence revocation, expired tokens and account changes with a non-admin test user. Confirm that no file body is submitted to the review API until the review button is pressed.
 
 [Graph files](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0) · [Graph mail](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0) · [Teams chat links](https://learn.microsoft.com/en-us/microsoftteams/platform/concepts/build-and-test/deep-link-teams)
+
+## Infrastructure and maintenance
+
+Select the entitled department from the grouped menu. Structured reviews give calculated metrics and screening flags. Supported JSON snapshots are converted in the browser and previewed in the editor. See [integration schemas](../integrations/README.md). AI evidence tools extract relevant source lines; they do not control production equipment. Structured calculations and imports are evaluation aids, not safety certification.

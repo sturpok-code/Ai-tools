@@ -14,6 +14,7 @@ import { PublicClientApplication } from "@azure/msal-browser";
 const h = React.createElement;
 import { catalog, findTask } from "../catalog.mjs";
 import { readFile, graphImport } from "./files.js";
+import { snapshotModes, convertSnapshot } from "../integrations/snapshots.mjs";
 import { formats, save, calendar } from "./reports.js";
 let config;
 let auth, scopes;
@@ -32,6 +33,7 @@ function App() {
     return spec[5].split("|")[spec[4].split("|").indexOf(label)] ?? label;
   };
   const [source, edit] = useState("");
+  const [snapshotInfo, setSnapshotInfo] = useState(null);
   const [items, show] = useState(null);
   const [busy, wait] = useState(false);
   const [status, report] = useState(0);
@@ -42,6 +44,7 @@ function App() {
   const clear = () => {
     reset();
     edit("");
+    setSnapshotInfo(null);
     setRemote(null);
   };
   async function post(url, data, user) {
@@ -87,7 +90,14 @@ function App() {
       }
       if (action === "file") {
         clear();
-        edit(await readFile(arg));
+        if (arg.name.toLowerCase().endsWith(".json")) {
+          if (!snapshotModes[task] || arg.size > 1024 * 1024) throw Error();
+          const envelope = JSON.parse(
+            (await arg.text()).replace(/^\uFEFF/, ""),
+          );
+          edit(convertSnapshot(task, envelope));
+          setSnapshotInfo({ mode: envelope.mode, asOf: envelope.asOf });
+        } else edit(await readFile(arg));
         return;
       }
       if (action === "list") {
@@ -161,6 +171,64 @@ function App() {
     delta: t("Actual − target", "Faktiskais − plāns"),
     reminder: t("Reminder", "Atgādinājums"),
     duplicate: t("Possible duplicate", "Iespējams dublikāts"),
+    cpuPct: t("CPU %", "CPU %"),
+    memoryPct: t("Memory %", "RAM %"),
+    diskPct: t("Disk %", "Disks %"),
+    screening: t("Screening", "Pārbaude"),
+    ageDays: t("Age (days)", "Vecums (dienas)"),
+    needed: t("Needed", "Nepieciešami"),
+    failed: t("Failed", "Neizdevās"),
+    windowsClass: t("Windows build group", "Windows būvējuma grupa"),
+    remainingDays: t("Days remaining", "Atlikušās dienas"),
+    availabilityPct: t("Availability %", "Pieejamība %"),
+    missed: t("Missed", "Neizpildīti"),
+    chargePct: t("Charge %", "Uzlāde %"),
+    runtimeMinutes: t("Runtime (min)", "Darbības laiks (min)"),
+    unassigned: t("Unassigned seats", "Nepiešķirtas licences"),
+    assignedWithoutActivity: t(
+      "Assigned without activity",
+      "Piešķirtas bez aktivitātes",
+    ),
+    unassignedMonthlyEUR: t(
+      "Unassigned cost EUR/month",
+      "Nepiešķirto izmaksas EUR/mēn.",
+    ),
+    monthsToFull: t("Months to full", "Mēneši līdz pilnai ietilpībai"),
+    warrantyDays: t("Warranty days", "Garantijas dienas"),
+    replacementDays: t("Replacement days", "Dienas līdz nomaiņai"),
+    downtimeHours: t("Downtime hours", "Dīkstāves stundas"),
+    failures: t("Failures", "Atteices"),
+    meanOperatingHoursPerFailure: t(
+      "Operating hours per failure",
+      "Darbības stundas uz atteici",
+    ),
+    shortfallNow: t("Shortfall now", "Pašreizējais deficīts"),
+    shortfallAfterIncoming: t(
+      "Shortfall after incoming stock",
+      "Deficīts pēc piegādes",
+    ),
+    energyCostEUR: t("Energy cost EUR", "Elektroenerģijas izmaksas EUR"),
+    slaPct: t("SLA %", "SLA %"),
+    repairScenarioEUR: t("Repair scenario EUR", "Remonta scenārijs EUR"),
+    replacementScenarioEUR: t(
+      "Replacement scenario EUR",
+      "Nomaiņas scenārijs EUR",
+    ),
+    lowerCost: t("Lower modelled cost", "Zemākās modelētās izmaksas"),
+  };
+  const statuses = {
+    review: t("Review needed", "Jāpārbauda"),
+    ok: t("Within screening threshold", "Iekļaujas pārbaudes slieksnī"),
+  };
+  const roles = {
+    Legal: t("Legal", "Juridiskie jautājumi"),
+    Finance: t("Finance", "Finanses"),
+    Project: t("Projects", "Projekti"),
+    Procurement: t("Procurement", "Iepirkumi"),
+    IT: "IT",
+    Management: t("Management", "Vadība"),
+    Infrastructure: t("IT infrastructure", "IT infrastruktūra"),
+    Maintenance: t("Physical maintenance", "Iekārtu apkope"),
   };
   const describe = (x) =>
     [
@@ -168,7 +236,13 @@ function App() {
       translate(x.label),
       ...Object.keys(titles)
         .filter((k) => x[k] !== undefined && x[k] !== false)
-        .map((k) => titles[k] + (x[k] === true ? "" : " " + x[k])),
+        .map(
+          (k) =>
+            titles[k] +
+            (x[k] === true
+              ? ""
+              : " " + (k === "screening" ? statuses[x[k]] : x[k])),
+        ),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -269,8 +343,16 @@ function App() {
                     choose(e.target.value);
                   },
                 },
-                ...choices.map(([id, role, en, la]) =>
-                  h("option", { key: id, value: id }, role + " · " + t(en, la)),
+                ...Array.from(new Set(choices.map((x) => x[1]))).map((role) =>
+                  h(
+                    "optgroup",
+                    { key: role, label: roles[role] ?? role },
+                    ...choices
+                      .filter((x) => x[1] === role)
+                      .map(([id, , en, la]) =>
+                        h("option", { key: id, value: id }, t(en, la)),
+                      ),
+                  ),
                 ),
               ),
               h(
@@ -287,7 +369,9 @@ function App() {
                 h("input", {
                   type: "file",
                   disabled: busy,
-                  accept: ".pdf,.docx,.xlsx,.txt,.csv,.tsv",
+                  accept:
+                    ".pdf,.docx,.xlsx,.txt,.csv,.tsv" +
+                    (snapshotModes[task] ? ",.json" : ""),
                   onChange: (e) => {
                     const f = e.target.files[0];
                     e.target.value = "";
@@ -302,6 +386,21 @@ function App() {
                     "Līdz 5 MiB. XLSX nolasa tikai sheet1.xml vērtības. Imports aizstāj tekstu. Pārbaudiet rezultātu.",
                   ),
                 ),
+                snapshotModes[task] &&
+                  h(
+                    "p",
+                    null,
+                    t(
+                      "Optional JSON snapshot adapter: ",
+                      "Papildu JSON datu imports: ",
+                    ) +
+                      snapshotModes[task] +
+                      ". " +
+                      t(
+                        "Use the documented export schema. Check the report date and coverage before review.",
+                        "Izmantojiet dokumentēto shēmu. Pārbaudiet pārskata datumu un tvērumu.",
+                      ),
+                  ),
                 config.oneDrive === true &&
                   button("OneDrive", () => act("list", "drive")),
                 config.driveId &&
@@ -341,6 +440,7 @@ function App() {
                       t("Use example", "Ievietot piemēru"),
                       () => {
                         reset();
+                        setSnapshotInfo(null);
                         edit(spec[5]);
                       },
                       false,
@@ -365,9 +465,23 @@ function App() {
                 value: source,
                 onChange: (e) => {
                   reset();
+                  setSnapshotInfo(null);
                   edit(e.target.value);
                 },
               }),
+              snapshotInfo &&
+                h(
+                  "p",
+                  null,
+                  t(
+                    "Operator-declared snapshot date (UTC)",
+                    "Operatora norādītais datu datums (UTC)",
+                  ) +
+                    " · " +
+                    snapshotInfo.asOf +
+                    " · " +
+                    snapshotInfo.mode,
+                ),
               h("div", null, source.length + " / 40000"),
               button(
                 t("Review text", "Pārbaudīt tekstu"),
@@ -395,6 +509,16 @@ function App() {
                   items.length
                 : "",
         ),
+        items?.some((x) => x.screening) &&
+          h(
+            "p",
+            null,
+            t("Rows requiring review", "Jāpārbauda rindas") +
+              " · " +
+              items.filter((x) => x.screening === "review").length +
+              " / " +
+              items.length,
+          ),
         items &&
           task === "management.kpi" &&
           h(
@@ -435,6 +559,18 @@ function App() {
                 [
                   spec[lv ? 3 : 2],
                   new Date().toISOString(),
+                  ...(snapshotInfo
+                    ? [
+                        t(
+                          "Operator-declared snapshot date",
+                          "Operatora norādītais datu datums",
+                        ) +
+                          ": " +
+                          snapshotInfo.asOf +
+                          " · " +
+                          snapshotInfo.mode,
+                      ]
+                    : []),
                   t("Verify against original", "Salīdziniet ar oriģinālu"),
                   ...items.map((x) => describe(x) + "\n" + x.evidence),
                 ].join("\n\n"),
@@ -452,7 +588,10 @@ function App() {
               style: {
                 padding: 12,
                 borderLeft:
-                  "4px solid " + (x.duplicate ? "#ac4500" : "#00736b"),
+                  "4px solid " +
+                  (x.duplicate || x.screening === "review"
+                    ? "#ac4500"
+                    : "#00736b"),
                 background: "#f4f8fa",
                 overflowWrap: "anywhere",
               },

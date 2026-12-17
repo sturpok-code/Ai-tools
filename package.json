@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs"
+    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs"
   },
   "dependencies": {
     "@azure/identity": "^4.10.0",

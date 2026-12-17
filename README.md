@@ -1,6 +1,6 @@
 # MI Tools | Microsoft Entra review workspace
 
-Pilot for internal reviewers. 19 workflows across six departments. Test with fictional data only. AI suggests evidence for human review. Structured tools use ordinary code for arithmetic, dates and comparisons. No autonomous approvals, postings or changes to Microsoft records. No access to local Windows AD directly.
+Pilot for internal reviewers. 39 workflows across eight departments. Test with fictional data only. AI suggests evidence for human review. Structured tools use ordinary code for arithmetic, dates and comparisons. No autonomous approvals, postings or changes to Microsoft records. No access to local Windows AD directly.
 
 | Entra app role | Required active product SKU | Tasks |
 |---|---|---|
@@ -10,6 +10,8 @@ Pilot for internal reviewers. 19 workflows across six departments. Test with fic
 | MI.Procurement | PROCUREMENT_SKU | procurement.quotes, procurement.tender, procurement.contracts |
 | MI.IT | IT_SKU | it.tickets, it.knowledge, it.assets |
 | MI.Management | MANAGEMENT_SKU | management.kpi, management.summary |
+| MI.Infrastructure | INFRASTRUCTURE_SKU | 13 infrastructure reporting workflows |
+| MI.Maintenance | MAINTENANCE_SKU | 7 physical maintenance reporting workflows |
 
 AI reviews label original lines. A variance flag identifies a statement in the source. It does not recompute numbers or establish correctness. A missing flag never proves absence. Have an authorized reviewer compare the entire original before using any finding.
 
@@ -20,6 +22,17 @@ AI reviews label original lines. A variance flag identifies a statement in the s
 - Use the in-app examples for structured tools. Separate columns with a pipe or tab, omit headers, and use one record per line. Supply at most 500 records. Enter amounts with a dot or comma and up to two decimals without digit grouping. All monetary examples assume EUR. VAT is rounded half up per row from user-entered rates. Only nonnegative invoices are supported. Duplicate warnings mark later occurrences of a supplier and invoice ID pair or an asset ID in that submission. No historical invoice matching.
 - Budget and KPI deltas are actual less target. A positive delta can be undesirable. Supplier comparisons sort unit price times quantity plus delivery, without tax or quality scoring. Gantt bars include the end date. Dates use YYYY-MM-DD in 2000–2099. Reminder dates subtract calendar days. Import the ICS file into a test calendar to create events. The app does not schedule background jobs. Events use row numbers to avoid exposing names.
 - Compare two versions by placing a line containing only --- between them. The line diff omits unchanged text and ignores trailing whitespace at the end of each version. Large edits may exceed the comparison limit. Save results as plain text and handle downloads as sensitive material.
+
+## Infrastructure and maintenance
+
+The new roles are optional and fail closed until an admin configures the app role and matching active SKU. A product assignment alone never grants access. Both roles may be assigned the same eligible product SKU if approved; role separation remains enforced.
+
+- Infrastructure: health utilization, WSUS update counts, Intune compliance and Windows build screening, backup age, certificate expiry, network availability, UPS status, account inactivity, licence allocation/activity, documentation evidence, incident evidence, change evidence and capacity projections.
+- Maintenance: lifecycle/warranty, approved maintenance schedule and calendar, downtime/failure metrics, spares, energy cost, supplier SLA and like-for-like repair/replacement scenario cost.
+- Structured reports identify values to review. Thresholds for CPU/memory/disk are 90%, device reporting age is over seven days, storage capacity is 90% or three months to full, and warranty/replacement warnings are 30/90 days. These screening defaults are examples, not site-specific or manufacturer limits. Intune Windows version flags do not establish Windows edition, support or patch status. Unknown sign-in or backup dates require review. Licence inactivity is based on the provided observation window, not proof of waste. No account or licence is automatically removed. For UPS, OL indicates the reported online state; other states require review. Backup age does not establish restorability. Use the existing approved restore-testing process.
+- Maintenance dates are taken from the approved plan, not calculated from manufacturer instructions. Availability = (planned operating hours minus unplanned downtime) / planned operating hours. Operating hours per recorded failure is a sample-period mean, not a reliability certification. Energy cost excludes tariff complexity unless reflected in the entered rate. Repair/replacement comparison assumes the same evaluation period and excludes unentered costs, residual value, financing and tax. Never make equipment safety decisions based on the tool.
+
+[Read-only integration adapters and examples](integrations/README.md) support seven snapshot formats, plus an optional Microsoft Graph PowerShell export. Integration data must be approved and manually imported. The UI previews it before review. No monitoring endpoints are contacted by the review API and no third-party tool source is vendored.
 
 ## Employee interface
 
@@ -42,6 +55,10 @@ Only task and source are accepted. Use LF newlines and at most 40,000 UTF-16 cod
 ## Optional history and usage dashboard
 
 Leave MI_HISTORY_DB unset to keep the history feature off. To enable it on a single API host, point it to an absolute SQLite path outside both the web root and repository. Use a protected encrypted volume and restrict the service account directory to owner access. The API records tenant, user object ID, timestamp, task and result count on successful reviews. It removes rows older than 30 days at startup and hourly. Apply a matching backup policy. Web users can refresh the last 20 personal runs. Only users with MI.Admin plus an entitled MI.Management role can view aggregated usage by task. No document text, file names or findings are stored in this database. Separate server logs still need their own retention policy.
+
+## Pilot validation
+
+`npm test` exercises all catalog workflows, license/role rejection, invalid input, history, chunking, structured calculations and snapshot conversion with fictional data. A local-key RSA test verifies signature, issuer, audience and expiry enforcement using the real verification library with simulated Graph. Mock Graph and Azure tests do not establish live service behavior. The optional PowerShell collector requires validation against a sandbox tenant before operational use.
 
 ## Security boundary
 

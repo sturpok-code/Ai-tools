@@ -36,7 +36,13 @@ export function buildHandler({
     if (!env[name] || !/^[a-zA-Z0-9_-]{1,100}$/.test(env[name]))
       throw Error(name);
   }
-  for (const domain of ["Procurement", "IT", "Management"]) {
+  for (const domain of [
+    "Procurement",
+    "IT",
+    "Management",
+    "Infrastructure",
+    "Maintenance",
+  ]) {
     const sku = env[domain.toUpperCase() + "_SKU"];
     if (sku && !guid.test(sku)) throw Error("Invalid optional SKU");
     if (sku) skus[domain] = sku;

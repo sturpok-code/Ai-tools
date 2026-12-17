@@ -78,7 +78,7 @@ async function run(task, source, status = 200) {
   assert.equal(actual, status, task);
   return result;
 }
-assert.equal((await run()).available.length, 19);
+assert.equal((await run()).available.length, catalog.length);
 for (const [task, role, , , labels, example] of catalog) {
   const before = aiCalls;
   const { items } = await run(task, labels ? "Piegāde pirmdien." : example);
@@ -89,10 +89,10 @@ for (const [task, role, , , labels, example] of catalog) {
   claims.roles = roles;
 }
 const first = (await run()).history;
-assert.equal(first.recent.length, 19);
+assert.equal(first.recent.length, Math.min(20, catalog.length));
 assert.deepEqual(first.totals, []);
 claims.roles = [...roles, "MI.Admin"];
-assert.equal((await run()).history.totals.length, 19);
+assert.equal((await run()).history.totals.length, catalog.length);
 claims.roles = ["MI.Legal", "MI.Admin"];
 assert.equal((await run()).available.length, 4);
 assert.deepEqual((await run()).history.totals, []);
@@ -146,5 +146,7 @@ db.record("A", "it.assets", 4);
 assert.deepEqual(db.read("B", false), { recent: [], totals: [] });
 db.close();
 console.log(
-  "All 19 workflows, permissions, history, chunking and calculations passed",
+  "All " +
+    catalog.length +
+    " workflows, permissions, history, chunking and calculations passed",
 );
