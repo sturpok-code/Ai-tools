@@ -1,3 +1,5 @@
+Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
+delete process.env.MI_TASKS;
 import assert from "node:assert/strict";
 import { calculate } from "./calculations.mjs";
 import { catalog } from "./catalog.mjs";
@@ -143,7 +145,7 @@ for (const [task, input] of [
   await run(task, input, 400);
 const db = openHistory(":memory:", id);
 db.record("A", "it.assets", 4);
-assert.deepEqual(db.read("B", false), { recent: [], totals: [] });
+assert.deepEqual(db.read("B", false), { days:30,recent: [], totals: [] });
 db.close();
 console.log(
   "All " +

@@ -36,11 +36,15 @@ function App() {
   const [source, setSource] = useState("");
   const edit = (value) => setSource(normalizeReviewText(value));
   const [snapshotInfo, setSnapshotInfo] = useState(null);
+  const [coverage, setCoverage] = useState(null);
+  const [feedback, setFeedback] = useState({});
   const [items, show] = useState(null);
   const [busy, wait] = useState(false);
   const [status, report] = useState(0);
   const reset = () => {
     show(null);
+    setCoverage(null);
+    setFeedback({});
     report(0);
   };
   const clear = () => {
@@ -127,6 +131,7 @@ function App() {
       const result = await post("/review", { task, source }, account);
       if (result.reviewRequired !== true || !Array.isArray(result.items))
         throw Error();
+      setCoverage(result.coverage ?? null);
       show(result.items);
     } catch (e) {
       if (e.status === 403) {
@@ -141,6 +146,33 @@ function App() {
       wait(false);
     }
   }
+  const coverageNotes = coverage
+    ? [
+        t(
+          "Line ranges sent for classification",
+          "Klasifikācijai nosūtītās rindas",
+        ) +
+          " · " +
+          coverage.ranges.map((r) => r.join("–")).join(", ") +
+          " / " +
+          coverage.lines,
+        t("Model", "Modelis") +
+          " · " +
+          (coverage.models.join(", ") || t("unreported", "nav norādīts")),
+        t(
+          "Matches can be wrong or incomplete. Check the entire original, even if no matches appear.",
+          "Rezultāti var būt kļūdaini vai nepilnīgi. Pārbaudiet visu oriģinālu arī tad, ja atbilstību nav.",
+        ),
+        ...(coverage.capped
+          ? [
+              t(
+                "A section reached the 25-match limit.",
+                "Sadaļa sasniedza 25 atbilstību limitu.",
+              ),
+            ]
+          : []),
+      ]
+    : [];
   const msg = reviewMessage(status, lv);
   const titles = {
     vat: "PVN / VAT",
@@ -257,7 +289,7 @@ function App() {
         h(
           Title1,
           { as: "h1" },
-          t("MI Tools · Review workspace", "MI Tools · Pārbaudes"),
+          t("MI Tools v0.2 · Review workspace", "MI Tools v0.2 · Pārbaudes"),
         ),
         h(
           "p",
@@ -280,8 +312,11 @@ function App() {
                 "div",
                 null,
                 account.username,
+                " · ",
+                access.mode,
                 " ",
-                config.teamsRecipient &&
+                access.mode === "enterprise" &&
+                  config.teamsRecipient &&
                   h(
                     "a",
                     {
@@ -379,11 +414,14 @@ function App() {
                         "Izmantojiet dokumentēto shēmu. Pārbaudiet pārskata datumu un tvērumu.",
                       ),
                   ),
-                config.oneDrive === true &&
+                access.mode === "enterprise" &&
+                  config.oneDrive === true &&
                   button("OneDrive", () => act("list", "drive")),
-                config.driveId &&
+                access.mode === "enterprise" &&
+                  config.driveId &&
                   button("SharePoint", () => act("list", "sharepoint")),
-                config.outlook === true &&
+                access.mode === "enterprise" &&
+                  config.outlook === true &&
                   button("Outlook", () => act("list", "mail")),
                 remote &&
                   h(
@@ -487,6 +525,35 @@ function App() {
                   items.length
                 : "",
         ),
+        coverage &&
+          h(
+            "aside",
+            { style: { background: "#fff3d8", padding: 14 } },
+            ...coverageNotes.map((note, i) => h("div", { key: i }, note)),
+          ),
+        coverage &&
+          items?.length > 0 &&
+          button(
+            t("Export feedback (.json)", "Eksportēt vērtējumu (.json)"),
+            () =>
+              save(
+                "feedback.json",
+                JSON.stringify(
+                  {
+                    task,
+                    models: coverage.models,
+                    ratings: items.map(({ label, line }, i) => ({
+                      label,
+                      line,
+                      rating: feedback[i] || "unreviewed",
+                    })),
+                  },
+                  null,
+                  2,
+                ),
+                "application/json",
+              ),
+          ),
         items?.some((x) => x.screening) &&
           h(
             "p",
@@ -550,6 +617,7 @@ function App() {
                       ]
                     : []),
                   t("Verify against original", "Salīdziniet ar oriģinālu"),
+                  ...coverageNotes,
                   ...items.map((x) => describe(x) + "\n" + x.evidence),
                 ].join("\n\n"),
               ),
@@ -575,6 +643,26 @@ function App() {
               },
             },
             h("strong", null, describe(x)),
+            coverage &&
+              h(
+                "label",
+                { style: { display: "block", marginTop: 8 } },
+                t("Finding assessment ", "Atbilstības vērtējums "),
+                h(
+                  "select",
+                  {
+                    value: feedback[i] || "unreviewed",
+                    onChange: (e) =>
+                      setFeedback({ ...feedback, [i]: e.target.value }),
+                  },
+                  ...[
+                    ["unreviewed", t("Unreviewed", "Nav pārbaudīts")],
+                    ["correct", t("Correct", "Pareizi")],
+                    ["incorrect", t("Incorrect", "Nepareizi")],
+                    ["uncertain", t("Uncertain", "Neskaidrs")],
+                  ].map(([v, name]) => h("option", { key: v, value: v }, name)),
+                ),
+              ),
             span &&
               h(
                 "div",
@@ -621,8 +709,10 @@ function App() {
                 "h3",
                 null,
                 t(
-                  "Admin · runs by task (30 days)",
-                  "Administrators · pārbaudes 30 dienās",
+                  "Admin · runs by task (" + access.history.days + " days)",
+                  "Administrators · pārbaudes " +
+                    access.history.days +
+                    " dienās",
                 ),
               ),
             ...access.history.totals.map((x) =>
