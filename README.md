@@ -8,6 +8,10 @@ Pilot for internal reviewers. 39 workflows across eight departments. Test with f
 
 Run `npm run preflight` after loading the API settings. It checks local configuration and lists eligible workflows without signing in or contacting Microsoft. The [rollout guide](docs/v0.2.md) describes the remaining sandbox checks.
 
+After installing dependencies in both directories, run `npm run verify` at the root for both test suites and the web build. Keep the two dependency audits and deployment preflight separate.
+
+Filter authorised tasks in English or Latvian. For AI matches, check disagreements between overlapping sections first. For budget, KPI, VAT and quote reviews, download numeric results by input row for Excel. See the [pilot measurement guide](docs/v0.2.md#evaluation) for paired timing and 52 fictional evaluation cases.
+
 ## Architecture
 
 ![MI Tools review flow from Entra sign-in through structured calculations or Azure AI classification to human review, with proposed extensions shown separately](docs/architecture.svg)

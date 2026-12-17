@@ -10,6 +10,7 @@
     "start": "node server.mjs",
     "preflight": "node preflight.mjs",
     "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs && node review.test.mjs",
+    "verify": "npm test && npm --prefix web test && npm --prefix web run build",
     "evaluate": "node evaluate.mjs"
   },
   "dependencies": {

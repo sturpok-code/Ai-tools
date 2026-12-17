@@ -1,6 +1,6 @@
 // Keep complete lines. Include up to three prior lines when they fit alongside
 // the next line. Drop overlap if it would push a valid input over 12 chunks.
-function partition(lines, overlap) {
+function partition(lines, overlap, paragraphs = false) {
   const chunks = [];
   for (let i = 0; i < lines.length;) {
     let start = i,
@@ -13,8 +13,14 @@ function partition(lines, overlap) {
     ) {
       size += lines[--start].length + 1;
     }
-    while (i < lines.length && size + lines[i].length <= 4000)
-      size += lines[i++].length + 1;
+    let boundary = i;
+    const firstNew = i;
+    while (i < lines.length && size + lines[i].length <= 4000) {
+      size += lines[i].length + 1;
+      if (paragraphs && size >= 3000 && !lines[i].trim()) boundary = i + 1;
+      i++;
+    }
+    if (i < lines.length && boundary > firstNew) i = boundary;
     chunks.push({ start, end: i, text: lines.slice(start, i).join("\n") });
   }
   return chunks;
@@ -34,7 +40,8 @@ export async function reviewEvidence(
     lines.some((line) => line.length > 4000)
   )
     throw new RangeError();
-  let chunks = partition(lines, true);
+  let chunks = partition(lines, true, true);
+  if (chunks.length > 12) chunks = partition(lines, true);
   if (chunks.length > 12) chunks = partition(lines, false);
   if (chunks.length > 12) throw new RangeError();
   // No section may reach the classifier until the entire submission clears.
@@ -55,17 +62,27 @@ export async function reviewEvidence(
     if (result.model) models.add(result.model);
     if (result.items.length === 25) capped = true;
     ranges.push([start + 1, end]);
+    const seen = new Set();
     for (const item of result.items) {
       const line = start + item.line;
-      found.set(line + "|" + item.label, {
+      const key = line + "|" + item.label;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.set(key, {
         ...item,
+        support: (found.get(key)?.support ?? 0) + 1,
         line,
         evidence: original[line - 1],
       });
     }
   }
   return {
-    items: [...found.values()],
+    items: [...found.values()].map((item) => {
+      const sections = ranges.filter(
+        ([a, b]) => item.line >= a && item.line <= b,
+      ).length;
+      return { ...item, sections };
+    }),
     coverage: { ranges, lines: lines.length, capped, models: [...models] },
   };
 }

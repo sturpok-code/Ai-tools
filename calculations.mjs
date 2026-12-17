@@ -73,6 +73,18 @@ export function calculate(task, source) {
       case "finance.reconcile":
       case "management.kpi":
         item.delta = money(cents(c) - cents(b));
+        if (task === "finance.reconcile") {
+          const plan = cents(b),
+            delta = cents(c) - plan;
+          const abs = (n) => (n < 0n ? -n : n);
+          item.variancePct =
+            plan === 0n
+              ? "—"
+              : money(
+                  (delta < 0n ? -1n : 1n) *
+                    ((abs(delta) * 10000n + abs(plan) / 2n) / abs(plan)),
+                );
+        }
         break;
       case "procurement.quotes": {
         requireValid(
@@ -107,8 +119,13 @@ export function calculate(task, source) {
     }
     return item;
   });
-  if (task === "procurement.quotes")
-    result.sort((a, b) => Number(cents(a.total) - cents(b.total)));
+  if (task === "procurement.quotes") {
+    // Computed totals can exceed the input field width.
+    const amount = (x) => BigInt(x.total.replace(".", ""));
+    result.sort((a, b) => Number(amount(a) - amount(b)));
+    for (const row of result)
+      row.aboveLowestEUR = money(amount(row) - amount(result[0]));
+  }
   if (result[0].reminder)
     result.sort((a, b) => a.reminder.localeCompare(b.reminder));
   return result;

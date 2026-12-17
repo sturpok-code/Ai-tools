@@ -42,7 +42,7 @@ assert.deepEqual(review.coverage.ranges, [
   [2, 5],
 ]);
 assert.deepEqual(review.items, [
-  { line: 4, label: "risk", evidence: "delayed" },
+  { line: 4, label: "risk", evidence: "delayed", support: 2, sections: 2 },
 ]);
 await assert.rejects(
   reviewEvidence(source, classify, connected, async () => true, "one line"),
@@ -98,4 +98,59 @@ const { calculate } = await import("./calculations.mjs");
 assert.equal(calculate(sample.task, sample.source)[0].lowerCost, "repair");
 console.log(
   "Screen-before-inference, overlap, prompt catalogue, deployment and README tests passed",
+);
+import { demonstrations } from "./examples.mjs";
+import { evaluate } from "./evaluate.mjs";
+import cases from "./evaluation.json" with { type: "json" };
+const perfect = Object.fromEntries(cases.map((c) => [c.id, c.expected]));
+assert.equal(evaluate(perfect).scores.overall.f1, 1);
+for (const [task, [, ...labels]] of tasks) {
+  if (!labels.length) continue;
+  const examples = demonstrations(task);
+  assert.equal(examples.length, 3);
+  for (const example of examples)
+    for (const item of example.output.items)
+      assert.ok(labels.includes(item.label));
+  for (const language of ["en", "lv"]) {
+    const subset = cases.filter(
+      (c) => c.task === task && c.language === language,
+    );
+    assert.ok(
+      subset.some((c) => c.expected.length) &&
+        subset.some((c) => !c.expected.length),
+    );
+  }
+}
+const wrong = evaluate({ ...perfect, "ticket-en": [[2, "hardware"]] });
+assert.equal(wrong.scores.en.fp, 1);
+assert.equal(wrong.scores["it.tickets"].fn, 1);
+assert.equal(wrong.errors.length, 1);
+assert.throws(() => evaluate({}));
+const split = await reviewEvidence(
+  ["a".repeat(3100), "", "b".repeat(600), "c".repeat(600)].join("\n"),
+  async (text) => ({
+    items: text.endsWith("\n")
+      ? [
+          { line: 1, label: "risk" },
+          { line: 1, label: "risk" },
+        ]
+      : [],
+  }),
+  connected,
+  async () => true,
+);
+assert.equal(split.coverage.ranges[0][1], 2);
+assert.equal(split.items[0].support, 1);
+assert.equal(split.items[0].sections, 2);
+assert.deepEqual(
+  calculate("finance.reconcile", "X|3|2\nY|0|4\nZ|-5|-3").map(
+    (x) => x.variancePct,
+  ),
+  ["-33.33", "—", "40.00"],
+);
+assert.deepEqual(
+  calculate("procurement.quotes", "A|9999999999|2|0.01\nB|9999999999|2|0").map(
+    (x) => x.aboveLowestEUR,
+  ),
+  ["0.00", "0.01"],
 );
