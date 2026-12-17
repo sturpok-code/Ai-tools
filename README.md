@@ -13,6 +13,10 @@ Pilot for internal reviewers. Six extractive workflows. No autonomous actions, d
 
 Each task labels source lines. A variance flag identifies a statement in the source. It does not recompute numbers or establish correctness. A missing flag never proves absence. Have an authorized reviewer compare the entire original before using any finding.
 
+## Employee interface
+
+[Open the bilingual web client setup and instructions](web/README.md). The optional employee interface uses Microsoft Fluent UI and MSAL Browser. Configure the API below before testing sign-in.
+
 ## Test configuration
 
 1. Use Node.js 24 in a clean directory. Run `npm test` for offline policy and simulated request checks. Run `npm install --ignore-scripts`, inspect and commit the generated lockfile after dependency review. Use `npm ci --ignore-scripts` for repeat installations. Run `npm audit` and resolve findings before any deployment.
