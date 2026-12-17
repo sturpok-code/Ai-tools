@@ -1,4 +1,6 @@
-# Employee review screen
+# Employee review screen v0.2
+
+[Offline demo and deployment modes](../docs/v0.2.md). Optional browser integrations are shown only in enterprise mode. AI reports show processed line ranges and a manual review warning. Ratings are kept locally until the result is cleared.
 
 Microsoft [Fluent UI React v9](https://github.com/microsoft/fluentui/tree/master/packages/react-components) and [MSAL Browser v5](https://github.com/AzureAD/microsoft-authentication-library-for-js/tree/dev/lib/msal-browser) are dependencies. This is a custom application. Retain dependency notices. The language switch changes the interface and labels, not the original evidence.
 

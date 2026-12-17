@@ -1,0 +1,47 @@
+import { tasks, guid } from "./policy.mjs";
+export const pilotTasks = [
+  "maint.cost",
+  "procurement.quotes",
+  "it.tickets",
+  "project.risks",
+  "infra.incident",
+];
+export function deployment(env) {
+  const mode = env.MI_MODE ?? "pilot";
+  if (!["pilot", "enterprise"].includes(mode))
+    throw Error("Use pilot or enterprise. Demo is a separate offline page.");
+  const graph = env.MI_GRAPH_MODE ?? "delegated";
+  if (
+    !["delegated", "application"].includes(graph) ||
+    (graph === "delegated" && !env.MI_OBO_CERTIFICATE)
+  )
+    throw Error("Check Graph mode and certificate");
+  if (mode === "pilot" && env.MI_HISTORY_DB)
+    throw Error("History requires enterprise mode");
+  const selected =
+    env.MI_TASKS === undefined
+      ? mode === "pilot"
+        ? pilotTasks
+        : [...tasks.keys()]
+      : env.MI_TASKS.split(",").map((x) => x.trim());
+  if (selected.some((id) => !tasks.has(id))) throw Error("Unknown workflow");
+  if (!["true", "false"].includes(env.MI_AI_ENABLED ?? "false"))
+    throw Error("Invalid MI_AI_ENABLED");
+  const skus = {},
+    enabled = new Set();
+  for (const id of selected) {
+    const [role, ...labels] = tasks.get(id);
+    if (labels.length && env.MI_AI_ENABLED !== "true") continue;
+    const sku = env[role.toUpperCase() + "_SKU"];
+    if (!sku) continue;
+    if (!guid.test(sku)) throw Error("Invalid SKU");
+    skus[role] = sku;
+    enabled.add(id);
+  }
+  if (!enabled.size) throw Error("No entitled workflow configured");
+  if ([...enabled].some((id) => tasks.get(id).length > 1)) {
+    for (const name of ["SAFETY_RESOURCE", "OPENAI_RESOURCE", "DEPLOYMENT"])
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(env[name] ?? "")) throw Error(name);
+  }
+  return { mode, graph, skus, enabled };
+}

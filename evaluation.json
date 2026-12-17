@@ -1,0 +1,8 @@
+[
+ {"id":"ticket-en","task":"it.tickets","source":"The screen is broken.\nThe team meets tomorrow.","expected":[[1,"hardware"]]},
+ {"id":"ticket-lv","task":"it.tickets","source":"Rīt ir sapulce.\nDatora ekrāns ir salauzts.","expected":[[2,"hardware"]]},
+ {"id":"risk-en","task":"project.risks","source":"The delivery may be delayed.","expected":[[1,"risk"]]},
+ {"id":"risk-lv","task":"project.risks","source":"Pastāv piegādes kavēšanās risks.","expected":[[1,"risk"]]},
+ {"id":"impact-en","task":"infra.incident","source":"As a result, dispatch was delayed for 15 minutes.","expected":[[1,"impact"]]},
+ {"id":"impact-lv","task":"infra.incident","source":"Tā rezultātā nosūtīšana aizkavējās par 15 minūtēm.","expected":[[1,"impact"]]}
+]

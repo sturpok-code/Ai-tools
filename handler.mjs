@@ -1,3 +1,6 @@
+import { deployment } from "./deployment.mjs";
+import { reviewEvidence, redactContacts } from "./review.mjs";
+import { OnBehalfOfCredential } from "@azure/identity";
 import { calculate } from "./calculations.mjs";
 import { openHistory } from "./history.mjs";
 import { randomUUID } from "node:crypto";
@@ -15,39 +18,22 @@ import {
 
 export function buildHandler({
   ManagedIdentityCredential,
+  DelegatedCredential = OnBehalfOfCredential,
   createRemoteJWKSet,
   jwtVerify,
   fetch,
 }) {
   const env = process.env;
   const audience = env.API_ID;
-  const skus = {
-    Legal: env.LEGAL_SKU,
-    Finance: env.FINANCE_SKU,
-    Project: env.PROJECT_SKU,
-  };
+  const { mode, graph, skus, enabled } = deployment(env);
   if (
-    ![tenant, client, audience, ...Object.values(skus)].every((x) =>
-      guid.test(x),
-    ) ||
+    ![tenant, client, audience].every((x) => guid.test(x)) ||
     client === audience
   )
-    throw Error("Check Entra IDs and SKU IDs");
-  for (const name of ["SAFETY_RESOURCE", "OPENAI_RESOURCE", "DEPLOYMENT"]) {
-    if (!env[name] || !/^[a-zA-Z0-9_-]{1,100}$/.test(env[name]))
-      throw Error(name);
-  }
-  for (const domain of [
-    "Procurement",
-    "IT",
-    "Management",
-    "Infrastructure",
-    "Maintenance",
-  ]) {
-    const sku = env[domain.toUpperCase() + "_SKU"];
-    if (sku && !guid.test(sku)) throw Error("Invalid optional SKU");
-    if (sku) skus[domain] = sku;
-  }
+    throw Error("Check Entra IDs");
+  if (!["true", "false"].includes(env.MI_REDACT_CONTACTS ?? "true"))
+    throw Error("Invalid redaction setting");
+  const redact = env.MI_REDACT_CONTACTS !== "false";
   const history = openHistory(env.MI_HISTORY_DB, tenant);
   const authority = "https://login.microsoftonline.com/" + tenant;
   const issuer = authority + "/v2.0";
@@ -55,8 +41,8 @@ export function buildHandler({
   const identity = new ManagedIdentityCredential();
   const aiScope = "https://cognitiveservices.azure.com/.default";
 
-  async function azure(url, scope, body) {
-    const { token } = await identity.getToken(scope);
+  async function azure(url, scope, body, credential = identity) {
+    const { token } = await credential.getToken(scope);
     const r = await fetch(url, {
       redirect: "error",
       signal: AbortSignal.timeout(25000),
@@ -115,40 +101,26 @@ export function buildHandler({
     if (choice.finish_reason !== "stop" || choice.message.refusal)
       throw Error();
     const parsed = JSON.parse(choice.message.content);
-    return extract(JSON.stringify(parsed.items), labels, lines);
+    if (
+      !parsed ||
+      Object.keys(parsed).length !== 1 ||
+      !Array.isArray(parsed.items)
+    )
+      throw Error();
+    return {
+      items: extract(JSON.stringify(parsed.items), labels, lines),
+      model: typeof result.model === "string" ? result.model : undefined,
+    };
   }
 
   async function analyze(task, source, res) {
-    if (tasks.get(task).length === 1) return calculate(task, source);
-    const chunks = [];
-    let lines = [],
-      size = 0;
-    for (const line of source.split("\n")) {
-      if (line.length > 4000) throw new RangeError();
-      if (size + line.length > 4000) {
-        chunks.push(lines);
-        lines = [];
-        size = 0;
-      }
-      lines.push(line);
-      size += line.length + 1;
-    }
-    chunks.push(lines);
-    if (chunks.length > 12) throw new RangeError();
-    const output = [];
-    let offset = 0;
-    for (const chunk of chunks) {
-      if (res.destroyed) throw Error();
-      const text = chunk.join("\n");
-      if (text.trim()) {
-        const items = await analyzeChunk(task, text);
-        if (!items) return null;
-        for (const item of items)
-          output.push({ ...item, line: item.line + offset });
-      }
-      offset += chunk.length;
-    }
-    return output;
+    if (tasks.get(task).length === 1) return { items: calculate(task, source) };
+    if (env.MI_AI_ENABLED !== "true") throw Error();
+    return reviewEvidence(
+      source,
+      (text) => analyzeChunk(task, redact ? redactContacts(text) : text),
+      () => res.destroyed,
+    );
   }
   let active = 0;
   async function handle(req, res) {
@@ -156,13 +128,12 @@ export function buildHandler({
     let stage = "request",
       task,
       oid;
-    function end(status, items) {
+    function end(status, result) {
       console.info(
         JSON.stringify({
           id,
           stage,
           task,
-          oid,
           status,
           time: new Date().toISOString(),
         }),
@@ -175,7 +146,7 @@ export function buildHandler({
       });
       res.end(
         JSON.stringify(
-          items ? { id, reviewRequired: true, items } : { id, status },
+          result ? { id, reviewRequired: true, ...result } : { id, status },
         ),
       );
     }
@@ -235,6 +206,7 @@ export function buildHandler({
         task = data.task;
         const [domain] = tasks.get(task);
         if (
+          !enabled.has(task) ||
           !skus[domain] ||
           !Array.isArray(c.roles) ||
           !c.roles.includes("MI." + domain)
@@ -242,13 +214,25 @@ export function buildHandler({
           return end(403);
       }
       stage = "entitlement";
+      const delegated = graph === "delegated";
+      const credential = delegated
+        ? new DelegatedCredential({
+            tenantId: tenant,
+            clientId: audience,
+            certificatePath: env.MI_OBO_CERTIFICATE,
+            userAssertionToken: auth.slice(7),
+          })
+        : identity;
       const user = await azure(
-        "https://graph.microsoft.com/v1.0/users/" +
-          oid +
+        "https://graph.microsoft.com/v1.0/" +
+          (delegated ? "me" : "users/" + oid) +
           "?$select=id,accountEnabled,userType,licenseAssignmentStates",
-        "https://graph.microsoft.com/.default",
+        "https://graph.microsoft.com/" + (delegated ? "User.Read" : ".default"),
+        undefined,
+        credential,
       );
-      const allowed = (t) => policy(c, t, user, skus[tasks.get(t)[0]]);
+      const allowed = (t) =>
+        enabled.has(t) && policy(c, t, user, skus[tasks.get(t)[0]]);
       if (discovery) {
         const available = [...tasks.keys()].filter(allowed);
         if (!available.length) return end(403);
@@ -256,6 +240,8 @@ export function buildHandler({
           c.roles.includes("MI.Admin") && available.includes("management.kpi");
         const body = JSON.stringify({
           available,
+          mode,
+          redact,
           history: history?.read(oid, admin),
         });
         res.writeHead(200, {
@@ -266,16 +252,16 @@ export function buildHandler({
       }
       if (!allowed(task)) return end(403);
       stage = "analysis";
-      let items;
+      let result;
       try {
-        items = await analyze(task, data.source, res);
+        result = await analyze(task, data.source, res);
       } catch (e) {
         if (e instanceof RangeError) return end(400);
         throw e;
       }
-      if (!items) return end(422);
-      history?.record(oid, task, items.length);
-      return end(200, items);
+      if (!result) return end(422);
+      history?.record(oid, task, result.items.length);
+      return end(200, result);
     } catch {
       return end(stage === "auth" ? 401 : stage === "input" ? 400 : 503);
     } finally {

@@ -1,40 +1,64 @@
 import { DatabaseSync } from "node:sqlite";
-export function openHistory(path, tenant) {
+import { createHmac } from "node:crypto";
+export function openHistory(path, tenant, env = process.env) {
   if (!path) return null;
+  const secret = env.MI_HISTORY_KEY,
+    days = Number(env.MI_HISTORY_DAYS ?? 30);
+  if (
+    !/^[a-f0-9]{64}$/i.test(secret ?? "") ||
+    !Number.isInteger(days) ||
+    days < 1 ||
+    days > 30
+  )
+    throw Error("History requires a 32-byte hex key and 1–30 days");
+  const owner = (id) =>
+    createHmac("sha256", Buffer.from(secret, "hex"))
+      .update(tenant + "\0" + id)
+      .digest("hex");
   const db = new DatabaseSync(path);
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS reviews(tenant TEXT,owner TEXT,task TEXT,at INTEGER,matches INTEGER); CREATE INDEX IF NOT EXISTS recent ON reviews(tenant,owner,at)",
-  );
-  const purge = () =>
+  if (
     db
-      .prepare("DELETE FROM reviews WHERE at < ?")
-      .run(Date.now() - 30 * 86400000);
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='reviews'",
+      )
+      .get()
+  ) {
+    db.close();
+    throw Error("Legacy history detected. Use a fresh v0.2 database.");
+  }
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS reviews_v2(tenant TEXT,owner TEXT,task TEXT,at INTEGER,matches INTEGER); CREATE INDEX IF NOT EXISTS recent_v2 ON reviews_v2(tenant,owner,at)",
+  );
+  const cutoff = () => Date.now() - days * 86400000;
+  const purge = () =>
+    db.prepare("DELETE FROM reviews_v2 WHERE at < ?").run(cutoff());
   purge();
   const timer = setInterval(purge, 3600000);
   timer.unref();
   return {
-    record(owner, task, count) {
-      db.prepare("INSERT INTO reviews VALUES(?,?,?,?,?)").run(
+    record(id, task, count) {
+      db.prepare("INSERT INTO reviews_v2 VALUES(?,?,?,?,?)").run(
         tenant,
-        owner,
+        owner(id),
         task,
         Date.now(),
         count,
       );
     },
-    read(owner, admin) {
+    read(id, admin) {
       return {
+        days,
         recent: db
           .prepare(
-            "SELECT task,at,matches FROM reviews WHERE tenant=? AND owner=? ORDER BY at DESC LIMIT 20",
+            "SELECT task,at,matches FROM reviews_v2 WHERE tenant=? AND owner=? AND at>=? ORDER BY at DESC LIMIT 20",
           )
-          .all(tenant, owner),
+          .all(tenant, owner(id), cutoff()),
         totals: admin
           ? db
               .prepare(
-                "SELECT task,count(*) AS runs FROM reviews WHERE tenant=? GROUP BY task",
+                "SELECT task,count(*) AS runs FROM reviews_v2 WHERE tenant=? AND at>=? GROUP BY task",
               )
-              .all(tenant)
+              .all(tenant, cutoff())
           : [],
       };
     },

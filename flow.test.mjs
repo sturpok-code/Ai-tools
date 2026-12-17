@@ -1,3 +1,5 @@
+Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
+delete process.env.MI_TASKS;
 const id='11111111-1111-1111-1111-111111111111', api=id.replace('1','2')
 const env={TENANT_ID:id,CLIENT_ID:id,API_ID:api,LEGAL_SKU:id,FINANCE_SKU:id,PROJECT_SKU:id,SAFETY_RESOURCE:'s',OPENAI_RESOURCE:'o',DEPLOYMENT:'m'}
 Object.assign(process.env,env)

@@ -1,3 +1,5 @@
+Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
+delete process.env.MI_TASKS;
 import assert from "node:assert/strict";
 import {
   generateKeyPair,
