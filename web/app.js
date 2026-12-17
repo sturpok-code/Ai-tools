@@ -17,6 +17,8 @@ import { readFile, graphImport } from "./files.js";
 import { normalizeReviewText, reviewMessage } from "./input.js";
 import { snapshotModes, convertSnapshot } from "../integrations/snapshots.mjs";
 import { formats, save, calendar } from "./reports.js";
+import { Timing } from "./Timing.js";
+import { priority, columns, spreadsheet } from "./pilot.js";
 let config;
 let auth, scopes;
 
@@ -28,6 +30,8 @@ function App() {
   const [remote, setRemote] = useState(null);
   const choices = catalog.filter((x) => access.available.includes(x[0]));
   const [task, choose] = useState("");
+  const [rank, rankByPriority] = useState(false);
+  const [query, search] = useState("");
   const spec = findTask(task);
   const translate = (label) => {
     if (!lv || !spec?.[4]) return label;
@@ -42,6 +46,7 @@ function App() {
   const [busy, wait] = useState(false);
   const [status, report] = useState(0);
   const reset = () => {
+    rankByPriority(false);
     show(null);
     setCoverage(null);
     setFeedback({});
@@ -49,6 +54,7 @@ function App() {
   };
   const clear = () => {
     reset();
+    search("");
     edit("");
     setSnapshotInfo(null);
     setRemote(null);
@@ -175,6 +181,8 @@ function App() {
     : [];
   const msg = reviewMessage(status, lv);
   const titles = {
+    aboveLowestEUR: t("Above lowest EUR", "Virs zemākās cenas EUR"),
+    variancePct: t("Variance %", "Novirze %"),
     vat: "PVN / VAT",
     gross: t("Gross", "Kopā"),
     total: t("Total", "Kopā"),
@@ -244,6 +252,13 @@ function App() {
     [
       x.line ? "#" + x.line : "",
       translate(x.label),
+      x.sections
+        ? t("Sections reporting", "Norādīts sadaļās") +
+          " " +
+          x.support +
+          "/" +
+          x.sections
+        : "",
       ...Object.keys(titles)
         .filter((k) => x[k] !== undefined && x[k] !== false)
         .map(
@@ -256,6 +271,8 @@ function App() {
     ]
       .filter(Boolean)
       .join(" · ");
+  const ordered = (items ?? []).map((x, i) => ({ x, i }));
+  if (coverage && rank) ordered.sort((a, b) => priority(a.x) - priority(b.x));
   const span = items?.[0]?.start
     ? [
         Math.min(...items.map((x) => Date.parse(x.start))),
@@ -345,6 +362,17 @@ function App() {
                 { htmlFor: "task" },
                 t("1. Choose a review", "1. Izvēlieties pārbaudi"),
               ),
+              h("input", {
+                type: "search",
+                disabled: busy,
+                value: query,
+                placeholder: t(
+                  "Filter tasks (current stays visible)",
+                  "Filtrēt uzdevumus (pašreizējais paliek redzams)",
+                ),
+                "aria-label": t("Filter tasks", "Filtrēt uzdevumus"),
+                onChange: (e) => search(e.target.value),
+              }),
               h(
                 Select,
                 {
@@ -361,7 +389,16 @@ function App() {
                     "optgroup",
                     { key: role, label: roles[role] ?? role },
                     ...choices
-                      .filter((x) => x[1] === role)
+                      .filter(
+                        (x) =>
+                          x[1] === role &&
+                          (x[0] === task ||
+                            x
+                              .slice(0, 4)
+                              .join(" ")
+                              .toLowerCase()
+                              .includes(query.trim().toLowerCase())),
+                      )
                       .map(([id, , en, la]) =>
                         h("option", { key: id, value: id }, t(en, la)),
                       ),
@@ -509,6 +546,7 @@ function App() {
                 t("Clear text and findings", "Dzēst tekstu un rezultātus"),
                 clear,
               ),
+              task && h(Timing, { key: task, task, t }),
             ),
         h(
           "div",
@@ -626,7 +664,34 @@ function App() {
           button(t("Calendar (.ics)", "Kalendārs (.ics)"), () =>
             calendar(items),
           ),
-        ...(items || []).map((x, i) =>
+        items?.length > 0 &&
+          columns.has(task) &&
+          button(
+            t("Save CSV by input row", "Saglabāt CSV pēc ievades rindas"),
+            () => save(task + ".csv", spreadsheet(task, items), "text/csv"),
+          ),
+        coverage &&
+          items?.length > 0 &&
+          h(
+            "p",
+            null,
+            t(
+              "Section agreement is not a probability. Verify every match.",
+              "Sadaļu sakritība nenorāda varbūtību. Pārbaudiet katru atbilstību.",
+            ),
+          ),
+        coverage &&
+          items?.some((x) => x.sections > 1) &&
+          button(
+            rank
+              ? t("Restore original order", "Atjaunot sākotnējo secību")
+              : t(
+                  "Check disagreements first",
+                  "Vispirms pārbaudīt nesakritības",
+                ),
+            () => rankByPriority(!rank),
+          ),
+        ...ordered.map(({ x, i }) =>
           h(
             "section",
             {

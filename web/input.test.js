@@ -73,3 +73,39 @@ test("400, 422 and 429 produce distinct English and Latvian messages", () => {
       3,
     );
 });
+import { priority, spreadsheet, summarize } from "./pilot.js";
+test("Order conflicting sections before single and repeated matches", () => {
+  assert.deepEqual(
+    [
+      [1, 2],
+      [1, 1],
+      [2, 2],
+    ].map(([support, sections]) => priority({ support, sections })),
+    [0, 1, 2],
+  );
+});
+test("CSV excludes source strings and rejects non-numeric expressions", () => {
+  const row = {
+    line: 1,
+    label: "=1+1",
+    evidence: "example",
+    delta: "-4.00",
+    variancePct: "—",
+  };
+  assert.equal(
+    spreadsheet("finance.reconcile", [row]),
+    "line,delta,variancePct\r\n1,-4.00,",
+  );
+  assert.throws(() =>
+    spreadsheet("management.kpi", [{ ...row, delta: "-4+1" }]),
+  );
+});
+test("Paired time includes losses and flags quality issues", () => {
+  assert.deepEqual(
+    summarize([
+      { manual: 30, assisted: 35, correct: false },
+      { manual: 30, assisted: 20, correct: true },
+    ]),
+    { seconds: 5, issues: 1, slower: 1 },
+  );
+});
