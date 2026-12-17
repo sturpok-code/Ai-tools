@@ -1,0 +1,17 @@
+{
+  "name": "mi-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs && node flow.test.mjs"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.10.0",
+    "jose": "^6.0.0"
+  }
+}
