@@ -160,6 +160,7 @@ const output = await reviewEvidence(
     items: text.split("\n").map((_, i) => ({ line: i + 1, label: "test" })),
   }),
   () => false,
+  async () => true,
 );
 assert.deepEqual(output.coverage.ranges, [
   [1, 2],

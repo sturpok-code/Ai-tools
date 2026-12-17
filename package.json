@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs",
+    "preflight": "node preflight.mjs",
+    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs && node review.test.mjs",
     "evaluate": "node evaluate.mjs"
   },
   "dependencies": {

@@ -7,6 +7,13 @@ export const pilotTasks = [
   "infra.incident",
 ];
 export function deployment(env) {
+  if (
+    ![env.TENANT_ID, env.CLIENT_ID, env.API_ID].every((x) => guid.test(x)) ||
+    env.CLIENT_ID.toLowerCase() === env.API_ID.toLowerCase()
+  )
+    throw Error("Check Entra IDs");
+  if (!["true", "false"].includes(env.MI_REDACT_CONTACTS ?? "true"))
+    throw Error("Invalid redaction setting");
   const mode = env.MI_MODE ?? "pilot";
   if (!["pilot", "enterprise"].includes(mode))
     throw Error("Use pilot or enterprise. Demo is a separate offline page.");
