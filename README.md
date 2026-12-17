@@ -1,17 +1,25 @@
-# mi-tools
-This is some tools you might be able to use in Microsoft ecosystem
+# MI Tools | Microsoft Entra review workspace
 
-# MI Tools | Microsoft Entra review API
-
-Pilot for internal reviewers. Six extractive workflows. No autonomous actions, document retrieval, chat history or professional decisions. Paste only approved synthetic plain text during evaluation. No access to local Windows AD directly.
+Pilot for internal reviewers. 19 workflows across six departments. Test with fictional data only. AI suggests evidence for human review. Structured tools use ordinary code for arithmetic, dates and comparisons. No autonomous approvals, postings or changes to Microsoft records. No access to local Windows AD directly.
 
 | Entra app role | Required active product SKU | Tasks |
 |---|---|---|
-| MI.Legal | LEGAL_SKU | legal.clauses, legal.privacy |
-| MI.Finance | FINANCE_SKU | finance.invoice, finance.budget |
-| MI.Project | PROJECT_SKU | project.status, project.risks |
+| MI.Legal | LEGAL_SKU | legal.clauses, legal.privacy, legal.compare, legal.renewals |
+| MI.Finance | FINANCE_SKU | finance.invoice, finance.budget, finance.vat, finance.reconcile |
+| MI.Project | PROJECT_SKU | project.status, project.risks, project.schedule |
+| MI.Procurement | PROCUREMENT_SKU | procurement.quotes, procurement.tender, procurement.contracts |
+| MI.IT | IT_SKU | it.tickets, it.knowledge, it.assets |
+| MI.Management | MANAGEMENT_SKU | management.kpi, management.summary |
 
-Each task labels source lines. A variance flag identifies a statement in the source. It does not recompute numbers or establish correctness. A missing flag never proves absence. Have an authorized reviewer compare the entire original before using any finding.
+AI reviews label original lines. A variance flag identifies a statement in the source. It does not recompute numbers or establish correctness. A missing flag never proves absence. Have an authorized reviewer compare the entire original before using any finding.
+
+## How to use the tools
+
+- Choose a task after sign-in. The server returns the available tasks through POST /access with an empty JSON object. POST /review rechecks the role, enabled membership and product on every request. Active assignments accept either null or the literal "None" in the error field. Missing or unknown error values fail closed.
+- AI reviews cover legal and privacy terms, invoice and budget evidence, project progress and risks, tender criteria, IT tickets, knowledge articles and executive briefings. They extract relevant passages. Reviewers must interpret them and check omissions.
+- Use the in-app examples for structured tools. Separate columns with a pipe or tab, omit headers, and use one record per line. Supply at most 500 records. Enter amounts with a dot or comma and up to two decimals without digit grouping. All monetary examples assume EUR. VAT is rounded half up per row from user-entered rates. Only nonnegative invoices are supported. Duplicate warnings mark later occurrences of a supplier and invoice ID pair or an asset ID in that submission. No historical invoice matching.
+- Budget and KPI deltas are actual less target. A positive delta can be undesirable. Supplier comparisons sort unit price times quantity plus delivery, without tax or quality scoring. Gantt bars include the end date. Dates use YYYY-MM-DD in 2000–2099. Reminder dates subtract calendar days. Import the ICS file into a test calendar to create events. The app does not schedule background jobs. Events use row numbers to avoid exposing names.
+- Compare two versions by placing a line containing only --- between them. The line diff omits unchanged text and ignores trailing whitespace at the end of each version. Large edits may exceed the comparison limit. Save results as plain text and handle downloads as sensitive material.
 
 ## Employee interface
 
@@ -19,9 +27,9 @@ Each task labels source lines. A variance flag identifies a statement in the sou
 
 ## Test configuration
 
-1. Use Node.js 24 in a clean directory. Run `npm test` for offline policy and simulated request checks. Run `npm install --ignore-scripts`, inspect and commit the generated lockfile after dependency review. Use `npm ci --ignore-scripts` for repeat installations. Run `npm audit` and resolve findings before any deployment.
-2. In a sandbox Entra tenant register a single-tenant API with v2 access tokens, delegated scope MI.Run and the three user app roles above. Require assignment on the enterprise application. Assign roles to approved security groups. Register a separate approved interactive client using authorization code with PKCE. Require MFA and compliant devices via Conditional Access. Avoid application-only grants to this API.
-3. Set TENANT_ID, API_ID and CLIENT_ID to the tenant, API application and allowed client application GUIDs. Set all three SKU variables to the lowercase product skuId values approved by IT from Graph subscribedSkus. These are tenant policy choices, not hardcoded Microsoft licensing requirements. Assign products directly or via group licensing. A product alone grants nothing. Service plan entitlements are not checked. Allow for directory propagation and token expiry after revocation. Test disabled users, missing roles, expired tokens and cross-domain denial in your tenant.
+1. Use Node.js 24 in a clean checkout. Run `npm ci --ignore-scripts` and `npm test` for offline policy and simulated request checks. Run `npm audit` and resolve findings before any deployment.
+2. In a sandbox Entra tenant register a single-tenant API with v2 access tokens, delegated scope MI.Run and the required user app roles above. Require assignment on the enterprise application. Assign roles to approved security groups. Register a separate approved interactive client using authorization code with PKCE. Require MFA and compliant devices via Conditional Access. Avoid application-only grants to this API.
+3. Set TENANT_ID, API_ID and CLIENT_ID to the tenant, API application and allowed client application GUIDs. Set LEGAL_SKU, FINANCE_SKU and PROJECT_SKU, plus any optional department SKU variables, to the lowercase product skuId values approved by IT from Graph subscribedSkus. These are tenant policy choices, not hardcoded Microsoft licensing requirements. Assign products directly or via group licensing. A product alone grants nothing. Service plan entitlements are not checked. Omitted optional SKUs disable their workflows. Allow for directory propagation and token expiry after revocation. Test disabled users, missing roles, expired tokens and cross-domain denial in your tenant.
 4. Use a dedicated Azure VM system-assigned managed identity. Review the broad directory read exposure before granting Microsoft Graph User.Read.All application permission. Verify the selected fields return for a test member. Assign Cognitive Services User on the Content Safety resource and Cognitive Services OpenAI User on the Azure OpenAI resource. No client secrets. Set SAFETY_RESOURCE and OPENAI_RESOURCE to resource names and DEPLOYMENT to an Azure OpenAI deployment supporting v1 Chat Completions, JSON mode and max_completion_tokens. Use approved regions and private endpoints. Limit egress to required Microsoft services.
 5. Run `npm start` behind a same-host HTTPS reverse proxy on a dedicated host. Enforce rate limits per verified user, body size, timeouts and logging redaction there. Never expose port 8080. Send POST /review with a delegated API bearer access token, Content-Type application/json and Content-Length. Example body:
 
@@ -29,11 +37,15 @@ Each task labels source lines. A variance flag identifies a statement in the sou
 {"task":"project.risks","source":"Delivery depends on the supplier.\nRisk of a two-week delay."}
 ```
 
-Only task and source are accepted. Use LF newlines and at most 4000 UTF-16 code units. Expect reviewRequired and items with label, 1-based line and verbatim evidence. Render as plain text using textContent. Never interpret as HTML, formulas, links, instructions or tool calls. 401/403 indicate token or entitlement failure, 400 invalid input, 422 blocked scan, 429 capacity limit, 503 upstream or validation failure.
+Only task and source are accepted. Use LF newlines and at most 40,000 UTF-16 code units. AI input uses up to 12 sequential chunks of 4,000 units on line boundaries, each with a separate scan and up to 25 matches. A single longer line is rejected. Cross-chunk context can be lost. Budget for repeated Azure calls. Set a 160,000-byte gateway body limit and align upstream timeouts with the client (660 seconds). Expect reviewRequired and items with label, 1-based line and verbatim evidence. Render as plain text using textContent. Never interpret as HTML, formulas, links, instructions or tool calls. 401/403 indicate token or entitlement failure, 400 invalid input, 422 blocked scan, 429 capacity limit, 503 upstream or validation failure.
+
+## Optional history and usage dashboard
+
+Leave MI_HISTORY_DB unset to keep the history feature off. To enable it on a single API host, point it to an absolute SQLite path outside both the web root and repository. Use a protected encrypted volume and restrict the service account directory to owner access. The API records tenant, user object ID, timestamp, task and result count on successful reviews. It removes rows older than 30 days at startup and hourly. Apply a matching backup policy. Web users can refresh the last 20 personal runs. Only users with MI.Admin plus an entitled MI.Management role can view aggregated usage by task. No document text, file names or findings are stored in this database. Separate server logs still need their own retention policy.
 
 ## Security boundary
 
-Content Safety checks the fixed prompt and untrusted document before inference. No classifier catches every injection. Only approved labels and valid line numbers can leave the model. Quoted lines remain untrusted. Do not feed them into another agent. No financial posting, legal approval or project edits. Raw documents go to two Azure services. Local pattern checks do not replace DLP. Configure Purview or equivalent controls at ingress, validate document access and retention policies, and prohibit sensitive material until reviewed. Restrict audit log access and retention because object IDs identify users. Disable gateway body/header logging.
+Content Safety checks the fixed prompt and untrusted document before inference. No classifier catches every injection. Only approved labels and valid line numbers can leave the model. Quoted lines remain untrusted. Do not feed them into another agent. No financial posting, legal approval or project edits. AI review text goes to two Azure services. Structured tasks run on the API host without model calls. Online imports rely on delegated Graph access at selection time. Pasted content and local files have no server-verified provenance. The API cannot enforce the originating file ACL or sensitivity label. Keep these paths restricted to approved evaluation data. Local pattern checks do not replace DLP. Configure Purview or equivalent controls at ingress, validate document access and retention policies, and prohibit sensitive material until reviewed. Restrict audit log access and retention because object IDs identify users. Disable gateway body/header logging.
 
 Before release, verify identity isolation, real token signature checks, service failures, license removal, prompt injection blocking in supported languages, record-level permissions, reviewer sign-off and rollback. Stop the service and revoke identity grants to disable the pilot. No production certification or live tenant validation is included.
 

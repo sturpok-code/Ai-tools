@@ -8,10 +8,11 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs && node flow.test.mjs"
+    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs"
   },
   "dependencies": {
     "@azure/identity": "^4.10.0",
+    "diff": "^9.0.0",
     "jose": "^6.0.0"
   }
 }

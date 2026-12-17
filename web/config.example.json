@@ -1,5 +1,9 @@
 {
   "tenantId": "TENANT_ID",
   "clientId": "CLIENT_ID",
-  "apiId": "API_ID"
+  "apiId": "API_ID",
+  "oneDrive": false,
+  "outlook": false,
+  "driveId": "",
+  "teamsRecipient": ""
 }
