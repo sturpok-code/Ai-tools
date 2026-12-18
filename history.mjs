@@ -21,6 +21,7 @@ export function openHistory(path, tenant, env = process.env) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS reviews_v2(tenant TEXT,owner TEXT,task TEXT,at INTEGER,matches INTEGER); CREATE INDEX IF NOT EXISTS recent_v2 ON reviews_v2(tenant,owner,at)",
   );
+  db.exec("PRAGMA secure_delete=ON");
   const cutoff = () => Date.now() - days * 86400000;
   const purge = () =>
     db.prepare("DELETE FROM reviews_v2 WHERE at < ?").run(cutoff());
@@ -56,6 +57,14 @@ export function openHistory(path, tenant, env = process.env) {
               .all(tenant, cutoff())
           : [],
       };
+    },
+    // Trusted operator only; never expose arbitrary subject IDs to HTTP clients.
+    exportSubject(id) {
+      purge();
+      return db.prepare("SELECT task,at,matches FROM reviews_v2 WHERE tenant=? AND owner=? ORDER BY at").all(tenant, owner(id));
+    },
+    eraseSubject(id) {
+      return Number(db.prepare("DELETE FROM reviews_v2 WHERE tenant=? AND owner=?").run(tenant, owner(id)).changes);
     },
     close() {
       clearInterval(timer);
