@@ -89,8 +89,10 @@ Before release, verify identity isolation, real token signature checks, service 
 
 ## Traffic limits and audit
 
-Both endpoints share eight concurrent work slots per API process. A verified user can occupy two at once by default (`MI_USER_CONCURRENCY`, 1–7) and start 60 requests per rolling minute (`MI_USER_RPM`, 1–600). The key comes from the verified Entra object ID. HTTP 429 includes `Retry-After` in seconds. Each process has separate in-memory counters that reset on restart. Keep gateway limits for unauthenticated traffic and multi-instance deployments.
+Both endpoints share eight concurrent work slots per API process. A verified user can occupy two at once by default (`MI_USER_CONCURRENCY`, 1–7) and start 60 requests per rolling minute (`MI_USER_RPM`, 1–600). The key comes from the verified Entra object ID. HTTP 429 includes `Retry-After` in seconds. By default each process has separate in-memory counters that reset on restart. [Optional shared user limits](docs/operations.md#sharing-limits-on-one-host) cover multiple processes on a single host. Keep gateway limits for unauthenticated traffic and multiple hosts.
 
-`MI_AUDIT` defaults to off. Set `MI_AUDIT=true` to emit one JSON line per API request to stdout. Fields are UTC `timestamp`, allowlisted `task` ID, HTTP `status` and `userHash` (HMAC-SHA-256 of the verified object ID with a random per-process key). Hashes change on restart. Unverified identities and unavailable task IDs produce null values. Treat pseudonymous logs as sensitive. The audit excludes documents, tokens and raw identifiers.
+Operational logging defaults on. Each API request produces a JSON event with timestamp, random request ID, stage, HTTP status and duration. No user or task ID appears in this mode. Set `MI_REQUEST_LOG=false` to disable these events. Health probes do not produce request events.
 
-[API container deployment](docs/deploy.md)
+`MI_AUDIT` defaults to off. Audit mode replaces the operational event even if operational logging is disabled. Set `MI_AUDIT=true` to emit one JSON line per API request to stdout. Fields are UTC `timestamp`, allowlisted `task` ID, HTTP `status` and `userHash` (HMAC-SHA-256 of the verified object ID with a random per-process key). Hashes change on restart. Unverified identities and unavailable task IDs produce null values. Treat pseudonymous logs as sensitive. The audit excludes documents, tokens and raw identifiers.
+
+[API container deployment](docs/deploy.md) · [Troubleshooting, migration and sandbox evaluation](docs/operations.md) · [Privacy review](docs/privacy-review.md)
