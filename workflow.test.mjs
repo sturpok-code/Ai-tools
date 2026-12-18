@@ -1,3 +1,4 @@
+process.env.MI_REQUEST_LOG="false"; // Flow tests cover logging separately.
 process.env.MI_USER_RPM = "600"; // Exercise the entire catalogue as one fictional user.
 Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
 delete process.env.MI_TASKS;
@@ -181,3 +182,25 @@ for (const [task,source,row,column] of [
   ["maint.cost","A;1;2;3;4.005",1,5],
   ["project.schedule","A;2028-01-01",1,3],
 ]) assert.throws(()=>calculate(task,source),{name:"RangeError",message:"Check input",row,column});
+
+// Exercise the entire HTTP path with fictional Graph, Shield and model replies.
+// This checks wiring only. The mock always proposes the first permitted label.
+const {apiServer}=await import("./server.mjs");
+const {benchmark}=await import("./sandbox.mjs");
+const {once}=await import("node:events");
+const server=apiServer(handle);
+server.listen(0,"127.0.0.1");
+await once(server,"listening");
+try {
+  claims.roles=roles;
+  block=false;
+  const before=aiCalls;
+  const output=await benchmark("https://sandbox.example.invalid","fictional",
+    (url,options)=>fetch("http://127.0.0.1:"+server.address().port+new URL(url).pathname,options));
+  assert.equal(aiCalls-before,52);
+  assert.equal(output.scores.overall.cases,52);
+  assert.ok(output.errors.length);
+  console.log("52 fictional HTTP evaluation cases reached the simulated model");
+} finally {
+  server.close();
+}

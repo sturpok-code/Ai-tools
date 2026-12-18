@@ -1,3 +1,5 @@
+import { openLimits } from "./limits.mjs";
+import { checkConfig } from "./preflight.mjs";
 import { evidencePrompt } from "./prompts.mjs";
 import { deployment } from "./deployment.mjs";
 import { reviewEvidence, redactContacts } from "./review.mjs";
@@ -51,7 +53,8 @@ export function buildHandler({
     return r.json();
   }
 
-  async function screen(prompt, source) {
+  async function screen(prompt, source, phase) {
+    phase("shields");
     const scan = await azure(
       "https://" +
         env.SAFETY_RESOURCE +
@@ -102,36 +105,28 @@ export function buildHandler({
     };
   }
 
-  async function analyze(task, source, res) {
+  async function analyze(task, source, res, phase) {
     if (tasks.get(task).length === 1) return { items: calculate(task, source) };
     if (env.MI_AI_ENABLED !== "true") throw Error();
     const prompt = evidencePrompt(task);
     const prepared = redact ? redactContacts(source) : source;
     return reviewEvidence(
       source,
-      (text) => analyzeChunk(task, prompt, text),
+      (text) => {
+        phase("model");
+        return analyzeChunk(task, prompt, text);
+      },
       () => res.destroyed,
-      (text) => screen(prompt, text),
+      (text) => screen(prompt, text, phase),
       prepared,
     );
   }
-  const concurrency = Number(env.MI_USER_CONCURRENCY ?? 2);
-  const perMinute = Number(env.MI_USER_RPM ?? 60);
-  if (
-    !Number.isInteger(concurrency) ||
-    concurrency < 1 ||
-    concurrency > 7 ||
-    !Number.isInteger(perMinute) ||
-    perMinute < 1 ||
-    perMinute > 600
-  )
-    throw Error("Invalid per-user limits");
-  const users = new Map();
+  const limits = openLimits(env);
+  const log = env.MI_REQUEST_LOG !== "false";
   const audit = env.MI_AUDIT === "true";
   const key = randomBytes(32);
   let active = 0,
-    waiting = 0,
-    sweep = 0;
+    waiting = 0;
   const verifying = new Set();
   async function handle(req, res) {
     const id = randomUUID();
@@ -140,6 +135,7 @@ export function buildHandler({
       oid,
       userHash,
       slot;
+    const started = performance.now();
     function end(status, result, retry = 1) {
       if (audit)
         console.info(
@@ -148,6 +144,16 @@ export function buildHandler({
             task: task ?? null,
             status,
             userHash: userHash ?? null,
+          }),
+        );
+      else if (log)
+        console.info(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            id,
+            stage,
+            status,
+            durationMs: Math.round(performance.now() - started),
           }),
         );
       res.writeHead(status, {
@@ -212,31 +218,13 @@ export function buildHandler({
       )
         return end(403);
       oid = c.oid;
-      userHash = createHmac("sha256", key)
-        .update(oid.toLowerCase())
-        .digest("hex");
-      // Reserve the user slot after verifying identity, before reading any body.
-      const now = performance.now();
-      if (now >= sweep) {
-        for (const [hash, entry] of users)
-          if (!entry.active && entry.times.at(-1) <= now - 60000)
-            users.delete(hash);
-        sweep = now + 60000;
-      }
-      const bucket = users.get(userHash) ?? { active: 0, times: [] };
-      while (bucket.times.length && bucket.times[0] <= now - 60000)
-        bucket.times.shift();
-      if (bucket.times.length >= perMinute)
-        return end(
-          429,
-          undefined,
-          Math.ceil((bucket.times[0] + 60000 - now) / 1000),
-        );
-      if (bucket.active >= concurrency) return end(429);
-      users.set(userHash, bucket);
-      slot = bucket;
-      slot.times.push(now);
-      slot.active++;
+      if (audit)
+        userHash = createHmac("sha256", key)
+          .update(oid.toLowerCase())
+          .digest("hex");
+      stage = "limits";
+      slot = limits.acquire(oid);
+      if (slot.retry) return end(429, undefined, slot.retry);
       stage = "input";
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -306,7 +294,9 @@ export function buildHandler({
       stage = "analysis";
       let result;
       try {
-        result = await analyze(task, data.source, res);
+        result = await analyze(task, data.source, res, (next) => {
+          stage = next;
+        });
       } catch (e) {
         if (e instanceof RangeError)
           return end(
@@ -316,15 +306,27 @@ export function buildHandler({
         throw e;
       }
       if (!result) return end(422);
-      history?.record(oid, task, result.items.length);
+      if (history) {
+        stage = "history";
+        history.record(oid, task, result.items.length);
+      }
       return end(200, result);
     } catch {
       return end(stage === "auth" ? 401 : stage === "input" ? 400 : 503);
     } finally {
       verifying.delete(verification);
-      if (slot) slot.active--;
+      slot?.release?.();
       active--;
     }
   }
+  handle.checkReady = () => {
+    checkConfig(env);
+    limits.check();
+    history?.check();
+  };
+  handle.close = () => {
+    limits.close?.();
+    history?.close();
+  };
   return handle;
 }

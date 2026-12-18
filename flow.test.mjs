@@ -77,7 +77,13 @@ try {
   held.resolve();
   assert.deepEqual((await Promise.all(burst)).map(r=>r.status),[200,200,429,429,429,429,429,429]);
   assert.equal((await request(isolated,user(10))).status,200);
-  assert.deepEqual(logs,[]);
+  assert.ok(logs.length);
+  for(const line of logs) {
+    assert.deepEqual(Object.keys(JSON.parse(line)).sort(),["durationMs","id","stage","status","timestamp"]);
+    assert.ok(!line.includes(user(10)));
+  }
+  logs.length=0;
+  process.env.MI_REQUEST_LOG="false";
   process.env.MI_USER_CONCURRENCY="1";
   process.env.MI_USER_RPM="1";
   const {mock}=await import("node:test");
@@ -91,6 +97,7 @@ try {
     time=60000;
     assert.equal((await request(timed,user(1))).status,200);
   } finally { mock.restoreAll(); }
+  assert.deepEqual(logs,[]);
   Object.assign(process.env,{MI_AUDIT:"true",MI_USER_RPM:"2",MI_USER_CONCURRENCY:"1"});
   const audit=fixture();
   const sample={task:"legal.renewals",source:"FictionalName;2028-01-01;bad"};
