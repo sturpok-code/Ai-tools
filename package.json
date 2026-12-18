@@ -10,7 +10,9 @@
     "start": "node server.mjs",
     "preflight": "node preflight.mjs",
     "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs && node review.test.mjs && node --test operations.test.mjs",
-    "verify": "npm test && npm --prefix web test && npm --prefix web run build",
+    "setup": "npm ci --ignore-scripts --no-audit && npm --prefix web ci --ignore-scripts --no-audit",
+    "test:web": "npm --prefix web test",
+    "verify": "npm test && npm run test:web && npm --prefix web run build",
     "evaluate:sandbox": "node sandbox.mjs",
     "evaluate": "node evaluate.mjs"
   },
