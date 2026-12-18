@@ -17,13 +17,26 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm audit
       - run: npm ci --ignore-scripts
         working-directory: web
-      - run: npm test
-        working-directory: web
-      - run: npm run build
-        working-directory: web
+      - run: npm run verify
+      - run: npm audit
       - run: npm audit
         working-directory: web
+      - name: Smoke test the non-root API container with fictional settings
+        run: |
+          docker build -t mi-tools-test .
+          id=$(docker run -d --network none --read-only \
+            -e TENANT_ID=11111111-1111-1111-1111-111111111111 \
+            -e CLIENT_ID=22222222-2222-2222-2222-222222222222 \
+            -e API_ID=33333333-3333-3333-3333-333333333333 \
+            -e MAINTENANCE_SKU=44444444-4444-4444-4444-444444444444 \
+            -e MI_GRAPH_MODE=application mi-tools-test)
+          trap 'docker rm -f "$id"' EXIT
+          test "$(docker exec "$id" id -u)" != 0
+          for i in {1..30}; do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ]; then break; fi
+            sleep 1
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy
+          docker exec "$id" node -e "fetch('http://127.0.0.1:8080/access',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>process.exit(r.status===401?0:1))"
