@@ -22,3 +22,11 @@ test("subject rights isolate users", () => {
   assert.equal(db.eraseSubject("subject-a"),0);
  } finally { db.close(); }
 });
+
+import { classifyPrivacy, privacyAllowed } from "./privacy-policy.mjs";
+test("restricted labelled synthetic fields are denied", () => {
+ assert.equal(privacyAllowed("Medical diagnosis: fictional"), false);
+ assert.equal(privacyAllowed("Pacienta diagnoze: fictional"), false);
+ assert.equal(privacyAllowed("Review medical diagnosis policy"), true);
+ assert.deepEqual(classifyPrivacy("demo@example.invalid").indicators, ["email"]);
+});
