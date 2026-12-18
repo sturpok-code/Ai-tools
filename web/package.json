@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild app.js redirect.js --bundle --minify --legal-comments=eof --outdir=public && node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.mjs')\"",
-    "test": "node --test input.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.0.0",
