@@ -29,7 +29,8 @@ export function buildHandler({
   const env = process.env;
   const audience = env.API_ID;
   const { mode, graph, skus, enabled } = deployment(env);
-  const redact = env.MI_REDACT_CONTACTS !== "false";
+  if (env.MI_REDACT_CONTACTS === "false") throw Error("Privacy minimisation cannot be disabled");
+  const redact = true;
   const history = openHistory(env.MI_HISTORY_DB, tenant);
   const authority = "https://login.microsoftonline.com/" + tenant;
   const issuer = authority + "/v2.0";
