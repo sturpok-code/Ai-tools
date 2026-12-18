@@ -113,7 +113,10 @@ export async function readFile(file) {
           .map((x) => (x.str ?? "") + (x.hasEOL ? "\n" : " "))
           .join("")
           .trim();
-        check(pageText);
+        if (!normalizeReviewText(pageText).trim())
+          throw Object.assign(Error("Unsupported or oversized document"), {
+            status: "scanned",
+          });
         pages.push(pageText);
       }
       value = pages.join("\n");

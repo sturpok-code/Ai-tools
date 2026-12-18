@@ -16,7 +16,7 @@ import { catalog, findTask } from "../catalog.mjs";
 import { readFile, graphImport } from "./files.js";
 import { normalizeReviewText, reviewMessage } from "./input.js";
 import { snapshotModes, convertSnapshot } from "../integrations/snapshots.mjs";
-import { formats, save, calendar } from "./reports.js";
+import { formats, save, calendar, examplesLV } from "./reports.js";
 import { Timing } from "./Timing.js";
 import { priority, columns, spreadsheet } from "./pilot.js";
 let config;
@@ -33,6 +33,7 @@ function App() {
   const [rank, rankByPriority] = useState(false);
   const [query, search] = useState("");
   const spec = findTask(task);
+  const example = lv ? examplesLV[task] : spec?.[5];
   const translate = (label) => {
     if (!lv || !spec?.[4]) return label;
     return spec[5].split("|")[spec[4].split("|").indexOf(label)] ?? label;
@@ -45,7 +46,9 @@ function App() {
   const [items, show] = useState(null);
   const [busy, wait] = useState(false);
   const [status, report] = useState(0);
+  const [cell, setCell] = useState(null);
   const reset = () => {
+    setCell(null);
     rankByPriority(false);
     show(null);
     setCoverage(null);
@@ -73,7 +76,13 @@ function App() {
       },
       body: JSON.stringify(data),
     });
-    if (!response.ok) throw Object.assign(Error(), { status: response.status });
+    if (!response.ok) {
+      if (response.status === 400) {
+        const { row, column } = (await response.json().catch(() => null)) ?? {};
+        setCell({ row, column });
+      }
+      throw Object.assign(Error(), { status: response.status });
+    }
     return response.json();
   }
   async function act(action, arg) {
@@ -179,11 +188,11 @@ function App() {
           : []),
       ]
     : [];
-  const msg = reviewMessage(status, lv);
+  const msg = reviewMessage(status, lv, cell);
   const titles = {
     aboveLowestEUR: t("Above lowest EUR", "Virs zemākās cenas EUR"),
     variancePct: t("Variance %", "Novirze %"),
-    vat: "PVN / VAT",
+    vat: t("VAT", "PVN"),
     gross: t("Gross", "Kopā"),
     total: t("Total", "Kopā"),
     delta: t("Actual − target", "Faktiskais − plāns"),
@@ -236,6 +245,21 @@ function App() {
   };
   const statuses = {
     review: t("Review needed", "Jāpārbauda"),
+    unknown: t("Unknown", "Nav zināms"),
+    "11-era build (verify edition)": t(
+      "Windows 11-era build (verify edition)",
+      "Windows 11 paaudzes būvējums (pārbaudiet izdevumu)",
+    ),
+    "pre-11-era build": t(
+      "Pre-Windows 11 build",
+      "Par Windows 11 vecāks būvējums",
+    ),
+    "not Windows": t("Other operating system", "Cita operētājsistēma"),
+    "no positive growth": t("No positive growth", "Nav pieauguma"),
+    "no failures recorded": t("No failures recorded", "Nav reģistrētu atteiču"),
+    repair: t("Repair", "Remonts"),
+    replacement: t("Replacement", "Nomaiņa"),
+    equal: t("Equal", "Vienādas izmaksas"),
     ok: t("Within screening threshold", "Iekļaujas pārbaudes slieksnī"),
   };
   const roles = {
@@ -266,7 +290,7 @@ function App() {
             titles[k] +
             (x[k] === true
               ? ""
-              : " " + (k === "screening" ? statuses[x[k]] : x[k])),
+              : " " + (Object.hasOwn(statuses, x[k]) ? statuses[x[k]] : x[k])),
         ),
     ]
       .filter(Boolean)
@@ -330,7 +354,9 @@ function App() {
                 null,
                 account.username,
                 " · ",
-                access.mode,
+                access.mode === "enterprise"
+                  ? t("Enterprise", "Uzņēmums")
+                  : t("Pilot", "Izmēģinājums"),
                 " ",
                 access.mode === "enterprise" &&
                   config.teamsRecipient &&
@@ -483,18 +509,19 @@ function App() {
                     h(
                       "p",
                       null,
-                      t(
-                        "Use the example format. Tabs also work as column separators. No header row.",
-                        "Izmantojiet parauga formātu. Kolonnas var atdalīt arī ar tabulāciju. Bez virsrakstu rindas.",
-                      ),
+                      task !== "legal.compare" &&
+                        t(
+                          "Separate columns with |, a tab or a semicolon. Up to 500 records. One text header is optional for tables with numeric columns.",
+                          "Atdaliet kolonnas ar |, tabulāciju vai semikolu. Līdz 500 ierakstiem. Tabulām ar skaitliskām kolonnām drīkst pievienot vienu teksta virsrakstu rindu.",
+                        ),
                     ),
-                    h("pre", { style: { whiteSpace: "pre-wrap" } }, spec[5]),
+                    h("pre", { style: { whiteSpace: "pre-wrap" } }, example),
                     button(
                       t("Use example", "Ievietot piemēru"),
                       () => {
                         reset();
                         setSnapshotInfo(null);
-                        edit(spec[5]);
+                        edit(example);
                       },
                       false,
                       !!source,
@@ -626,7 +653,7 @@ function App() {
             null,
             ...Array.from(
               items.reduce((map, x) => {
-                const state = x.evidence.split(/[|\t]/)[2].trim();
+                const state = x.evidence.split(/[|\t;]/)[2].trim();
                 map.set(state, (map.get(state) || 0) + 1);
                 return map;
               }, new Map()),
@@ -662,7 +689,7 @@ function App() {
           ),
         items?.[0]?.reminder &&
           button(t("Calendar (.ics)", "Kalendārs (.ics)"), () =>
-            calendar(items),
+            calendar(items, lv),
           ),
         items?.length > 0 &&
           columns.has(task) &&
@@ -762,9 +789,9 @@ function App() {
               h(
                 "p",
                 { key: i },
-                new Date(x.at).toLocaleString() +
+                new Date(x.at).toLocaleString(lv ? "lv-LV" : "en-GB") +
                   " · " +
-                  x.task +
+                  (findTask(x.task)?.[lv ? 3 : 2] ?? x.task) +
                   " · " +
                   x.matches,
               ),
@@ -781,7 +808,11 @@ function App() {
                 ),
               ),
             ...access.history.totals.map((x) =>
-              h("p", { key: x.task }, x.task + " · " + x.runs),
+              h(
+                "p",
+                { key: x.task },
+                (findTask(x.task)?.[lv ? 3 : 2] ?? x.task) + " · " + x.runs,
+              ),
             ),
           ),
       ),

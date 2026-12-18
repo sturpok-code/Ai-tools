@@ -109,3 +109,107 @@ test("Paired time includes losses and flags quality issues", () => {
     { seconds: 5, issues: 1, slower: 1 },
   );
 });
+
+import { GlobalWorkerOptions } from "pdfjs-dist";
+import { readFileSync } from "node:fs";
+import { parsers } from "prettier/plugins/babel";
+import { catalog } from "../catalog.mjs";
+import { calculate } from "../calculations.mjs";
+import { formats, examplesLV } from "./reports.js";
+import { messages } from "./input.js";
+
+test("An actual textless PDF returns the bilingual scan error", async () => {
+  GlobalWorkerOptions.workerSrc = import.meta
+    .resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const offset = pdf.length;
+    pdf += i + 1 + " 0 obj\n" + body + "\nendobj\n";
+    return String(offset).padStart(10, "0") + " 00000 n \n";
+  });
+  const start = pdf.length;
+  pdf +=
+    "xref\n0 4\n0000000000 65535 f \n" +
+    offsets.join("") +
+    "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n" +
+    start +
+    "\n%%EOF\n";
+  await assert.rejects(readFile(new File([pdf], "fictional.pdf")), {
+    status: "scanned",
+  });
+  assert.match(
+    reviewMessage("scanned", false),
+    /Scanned documents are not supported/,
+  );
+  assert.match(
+    reviewMessage("scanned", true),
+    /Skenēti dokumenti netiek atbalstīti/,
+  );
+});
+
+test("Calculator messages use validated input positions in either language", () => {
+  const cell = { row: 7, column: 3 };
+  assert.match(reviewMessage(400, false, cell), /Row 7, column 3/);
+  assert.match(reviewMessage(400, true, cell), /7\. rinda, 3\. kolonna/);
+  assert.equal(
+    reviewMessage(400, false, { row: "unsafe", column: 2 }),
+    reviewMessage(400, false),
+  );
+});
+
+test("English and Latvian message keys, tool names, labels and hints match", () => {
+  function pair(values, key) {
+    assert.equal(values?.length, 2, key);
+    for (const i of [0, 1])
+      assert.ok(typeof values[i] === "string" && values[i].trim(), key);
+  }
+  for (const key of ["fallback", "scanned", 2, 400, 403, 422, 429])
+    pair(messages[key], String(key));
+  for (const [key, value] of Object.entries(messages)) pair(value, key);
+  for (const [id, , en, lv, labels, translated] of catalog) {
+    pair([en, lv], id);
+    if (!labels) {
+      pair(formats[id], id);
+      pair([translated, examplesLV[id]], id);
+      assert.ok(clean(examplesLV[id], 40000), id);
+      assert.ok(calculate(id, examplesLV[id]).length, id);
+    } else {
+      const a = labels.split("|"),
+        b = translated.split("|");
+      assert.equal(a.length, b.length, id);
+      a.forEach((v, i) => pair([v, b[i]], id));
+    }
+  }
+  // Existing React components express each translation as t(English, Latvian).
+  for (const file of ["app.js", "Timing.js", "reports.js"]) {
+    const ast = parsers.babel.parse(
+      readFileSync(new URL(file, import.meta.url), "utf8"),
+    );
+    let count = 0;
+    function visit(node) {
+      if (!node || typeof node !== "object") return;
+      if (node.type === "CallExpression" && node.callee.name === "t") {
+        count++;
+        const key = file + " at " + node.start;
+        assert.equal(node.arguments.length, 2, key);
+        for (const arg of node.arguments) {
+          assert.ok(
+            ["StringLiteral", "BinaryExpression", "Identifier"].includes(
+              arg.type,
+            ),
+            key,
+          );
+          if (arg.type === "StringLiteral") assert.ok(arg.value.trim(), key);
+        }
+      }
+      for (const value of Object.values(node)) visit(value);
+    }
+    visit(ast.program);
+    assert.ok(count > 0, file);
+  }
+});
