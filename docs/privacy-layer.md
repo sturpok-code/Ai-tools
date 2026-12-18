@@ -19,3 +19,6 @@ Authentication and department entitlement → input validation → pattern-based
 - [ ] Obtain controller approval before real personal data use.
 
 GDPR Articles 5, 6, 9, 12–22, 25, 28, 30, 32–35 and 44–49 are relevant depending on processing. This document is engineering guidance, not certification. Official text: https://eur-lex.europa.eu/eli/reg/2016/679/oj
+
+## Additional controls
+Restricted labelled data indicators are rejected before review; this is heuristic, not comprehensive classification. See [privacy operations and acceptance](privacy-operations.md) for operator rights procedures, retention, backups and incident response.
