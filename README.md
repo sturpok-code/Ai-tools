@@ -96,3 +96,8 @@ Operational logging defaults on. Each API request produces a JSON event with tim
 `MI_AUDIT` defaults to off. Audit mode replaces the operational event even if operational logging is disabled. Set `MI_AUDIT=true` to emit one JSON line per API request to stdout. Fields are UTC `timestamp`, allowlisted `task` ID, HTTP `status` and `userHash` (HMAC-SHA-256 of the verified object ID with a random per-process key). Hashes change on restart. Unverified identities and unavailable task IDs produce null values. Treat pseudonymous logs as sensitive. The audit excludes documents, tokens and raw identifiers.
 
 [API container deployment](docs/deploy.md) · [Troubleshooting, migration and sandbox evaluation](docs/operations.md) · [Privacy review](docs/privacy-review.md)
+
+
+## Privacy layer
+
+See [privacy architecture and GDPR acceptance checklist](docs/privacy-layer.md). Real personal data requires deployment-specific controller approval.

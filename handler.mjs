@@ -1,3 +1,4 @@
+import { privacyAllowed } from "./privacy-policy.mjs";
 import { openLimits } from "./limits.mjs";
 import { checkConfig } from "./preflight.mjs";
 import { evidencePrompt } from "./prompts.mjs";
@@ -249,7 +250,7 @@ export function buildHandler({
           !validSourceFormat(data.source, 40000)
         )
           return end(400);
-        if (!clean(data.source, 40000)) return end(422);
+        if (!clean(data.source, 40000) || !privacyAllowed(data.source)) return end(422);
         const [domain] = tasks.get(task);
         if (
           !enabled.has(task) ||
