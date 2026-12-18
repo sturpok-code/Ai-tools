@@ -101,3 +101,7 @@ Operational logging defaults on. Each API request produces a JSON event with tim
 ## Privacy layer
 
 See [privacy architecture and GDPR acceptance checklist](docs/privacy-layer.md). Real personal data requires deployment-specific controller approval.
+
+## Developer handbook
+
+Start with [getting started](docs/developer-guide/getting-started.md), [architecture](docs/architecture/README.md), [testing](docs/testing/README.md) and [troubleshooting](docs/operations/troubleshooting.md).
