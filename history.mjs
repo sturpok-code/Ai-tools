@@ -24,7 +24,7 @@ export function openHistory(path, tenant, env = process.env) {
   db.exec("PRAGMA secure_delete=ON");
   const cutoff = () => Date.now() - days * 86400000;
   const purge = () =>
-    db.prepare("DELETE FROM reviews_v2 WHERE at < ?").run(cutoff());
+    db.prepare("DELETE FROM reviews_v2 WHERE tenant=? AND at < ?").run(tenant, cutoff());
   purge();
   const timer = setInterval(purge, 3600000);
   timer.unref();
