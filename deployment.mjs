@@ -28,7 +28,7 @@ export function deployment(env) {
   for (const option of ["MI_REQUEST_LOG", "MI_AUDIT"])
     if (env[option] !== undefined && !["true", "false"].includes(env[option]))
       throw Error("Invalid logging setting");
-  if (!["true", "false"].includes(env.MI_REDACT_CONTACTS ?? "true"))
+  if ((env.MI_REDACT_CONTACTS ?? "true") !== "true")
     throw Error("Invalid redaction setting");
   const mode = env.MI_MODE ?? "pilot";
   if (!["pilot", "enterprise"].includes(mode))
