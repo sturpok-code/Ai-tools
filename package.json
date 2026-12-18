@@ -12,9 +12,10 @@
     "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs && node review.test.mjs && node --test operations.test.mjs && node --test privacy.test.mjs && node --test privacy-boundary.test.mjs && node --test packaging.test.mjs",
     "setup": "npm ci --ignore-scripts --no-audit && npm --prefix web ci --ignore-scripts --no-audit",
     "test:web": "npm --prefix web test",
-    "verify": "npm test && npm run test:web && npm --prefix web run build",
+    "verify": "npm test && npm run test:reverse && npm run test:web && npm --prefix web run build",
     "evaluate:sandbox": "node sandbox.mjs",
-    "evaluate": "node evaluate.mjs"
+    "evaluate": "node evaluate.mjs",
+    "test:reverse": "node --test packaging.test.mjs && node --test privacy-boundary.test.mjs && node --test privacy.test.mjs && node --test operations.test.mjs && node review.test.mjs && node pilot.test.mjs && node auth.test.mjs && node infrastructure.test.mjs && node workflow.test.mjs && node flow.test.mjs && node test.mjs"
   },
   "dependencies": {
     "@azure/identity": "^4.10.0",
