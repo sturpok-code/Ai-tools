@@ -1,56 +1,56 @@
 // All thresholds are screening settings or explicitly supplied by the reviewer.
 // No machine, account, or live infrastructure changes are performed.
-function need(ok) {
-  if (!ok) throw new RangeError("Check input");
-}
-function num(v) {
-  need(/^\d{1,10}([.,]\d{1,4})?$/.test(v));
+import { check as need, table } from "./rows.mjs";
+function num(v, col) {
+  need(/^\d{1,10}([.,]\d{1,4})?$/.test(v), col);
   return Number(v.replace(",", "."));
 }
-function integer(v) {
-  const n = num(v);
-  need(Number.isInteger(n));
+function integer(v, col) {
+  const n = num(v, col);
+  need(Number.isInteger(n), col);
   return n;
 }
-function percent(v) {
-  const n = num(v);
-  need(n <= 100);
+function percent(v, col) {
+  const n = num(v, col);
+  need(n <= 100, col);
   return n;
 }
-function date(v) {
+function date(v, col) {
   need(
     /^20\d\d-\d\d-\d\d$/.test(v) &&
       Number.isFinite(Date.parse(v)) &&
       new Date(v).toISOString().slice(0, 10) === v,
+    col,
   );
   return Date.parse(v);
 }
 const day = 86400000;
-function age(older, asOf) {
-  const n = (date(asOf) - date(older)) / day;
-  need(n >= 0);
+function age(older, asOf, col) {
+  const n = (date(asOf, col) - date(older, col - 1)) / day;
+  need(n >= 0, col);
   return n;
 }
-function remaining(d, asOf) {
-  return (date(d) - date(asOf)) / day;
+function remaining(d, asOf, col, asOfCol) {
+  return (date(d, col) - date(asOf, asOfCol)) / day;
 }
 function round(v, n = 2) {
   return Number(v.toFixed(n));
 }
 function ratio(good, total) {
-  need(total > 0 && good <= total);
+  need(total > 0, 2);
+  need(good <= total, 3);
   return round((good / total) * 100);
 }
 function status(flag) {
   return flag ? "review" : "ok";
 }
-function days(v) {
-  const x = integer(v);
-  need(x <= 3650);
+function days(v, col) {
+  const x = integer(v, col);
+  need(x <= 3650, col);
   return x;
 }
-function fixed(v, precision = 2) {
-  need(new RegExp("^\\d{1,10}([.,]\\d{1," + precision + "})?$").test(v));
+function fixed(v, col, precision = 2) {
+  need(new RegExp("^\\d{1,10}([.,]\\d{1," + precision + "})?$").test(v), col);
   const [whole, fraction = ""] = v.replace(",", ".").split(".");
   return BigInt(whole + fraction.padEnd(precision, "0"));
 }
@@ -60,8 +60,9 @@ function money(c) {
 const checks = {
   "infra.health": [
     4,
+    [2, 3, 4],
     ([, cpu, mem, disk]) => {
-      const values = [cpu, mem, disk].map(percent);
+      const values = [cpu, mem, disk].map((v, i) => percent(v, i + 2));
       return {
         cpuPct: values[0],
         memoryPct: values[1],
@@ -72,10 +73,11 @@ const checks = {
   ],
   "infra.updates": [
     5,
+    [4, 5],
     ([, last, asOf, needed, failed]) => {
-      const ageDays = age(last, asOf),
-        n = integer(needed),
-        f = integer(failed);
+      const ageDays = age(last, asOf, 3),
+        n = integer(needed, 4),
+        f = integer(failed, 5);
       return {
         ageDays,
         needed: n,
@@ -86,9 +88,10 @@ const checks = {
   ],
   "infra.intune": [
     6,
+    [],
     ([, os, version, state, last, asOf]) => {
-      const ageDays = age(last, asOf);
-      need(/^[\w. -]{1,60}$/.test(version));
+      const ageDays = age(last, asOf, 6);
+      need(/^[\w. -]{1,60}$/.test(version), 3);
       const windows = os.toLowerCase() === "windows";
       const build = windows
         ? version.match(/^10\.0\.(\d{4,5})(?:\.\d+)?$/)
@@ -113,10 +116,11 @@ const checks = {
   ],
   "infra.backups": [
     5,
+    [4],
     ([, last, asOf, max, latest]) => {
-      date(asOf);
-      const maxAge = days(max),
-        ageDays = last === "unknown" ? "unknown" : age(last, asOf);
+      date(asOf, 3);
+      const maxAge = days(max, 4),
+        ageDays = last === "unknown" ? "unknown" : age(last, asOf, 3);
       return {
         ageDays,
         screening: status(
@@ -129,33 +133,36 @@ const checks = {
   ],
   "infra.certificates": [
     4,
+    [4],
     ([, expiry, asOf, warning]) => {
-      const remainingDays = remaining(expiry, asOf);
+      const remainingDays = remaining(expiry, asOf, 2, 3);
       return {
         remainingDays,
-        screening: status(remainingDays <= days(warning)),
+        screening: status(remainingDays <= days(warning, 4)),
       };
     },
   ],
   "infra.network": [
     4,
+    [2, 3, 4],
     ([, total, good, target]) => {
-      const n = integer(total),
-        g = integer(good),
+      const n = integer(total, 2),
+        g = integer(good, 3),
         availabilityPct = ratio(g, n);
       return {
         availabilityPct,
         missed: n - g,
-        screening: status((g / n) * 100 < percent(target)),
+        screening: status((g / n) * 100 < percent(target, 4)),
       };
     },
   ],
   "infra.ups": [
     5,
+    [2, 3, 4],
     ([, charge, runtime, required, state]) => {
-      const chargePct = percent(charge),
-        runtimeMinutes = num(runtime),
-        limit = num(required);
+      const chargePct = percent(charge, 2),
+        runtimeMinutes = num(runtime, 3),
+        limit = num(required, 4);
       return {
         chargePct,
         runtimeMinutes,
@@ -167,11 +174,12 @@ const checks = {
   ],
   "infra.accounts": [
     5,
+    [5],
     ([, state, last, asOf, threshold]) => {
-      need(["enabled", "disabled"].includes(state));
-      date(asOf);
-      const limit = days(threshold),
-        ageDays = last === "unknown" ? "unknown" : age(last, asOf);
+      need(["enabled", "disabled"].includes(state), 2);
+      date(asOf, 4);
+      const limit = days(threshold, 5),
+        ageDays = last === "unknown" ? "unknown" : age(last, asOf, 4);
       return {
         ageDays,
         screening: status(
@@ -182,12 +190,13 @@ const checks = {
   ],
   "infra.licences": [
     5,
+    [2, 3, 4, 5],
     ([, purchased, assigned, active, price]) => {
-      const p = integer(purchased),
-        a = integer(assigned),
-        u = integer(active),
-        unit = fixed(price);
-      need(u <= a);
+      const p = integer(purchased, 2),
+        a = integer(assigned, 3),
+        u = integer(active, 4),
+        unit = fixed(price, 5);
+      need(u <= a, 4);
       return {
         unassigned: p - a,
         assignedWithoutActivity: a - u,
@@ -198,11 +207,12 @@ const checks = {
   ],
   "infra.capacity": [
     4,
+    [2, 3, 4],
     ([, used, capacity, growth]) => {
-      const u = num(used),
-        c = num(capacity),
-        g = num(growth);
-      need(c > 0 && u <= c);
+      const u = num(used, 2),
+        c = num(capacity, 3),
+        g = num(growth, 4);
+      need(c > 0 && u <= c, 3);
       return {
         diskPct: ratio(u, c),
         monthsToFull:
@@ -213,9 +223,10 @@ const checks = {
   ],
   "maint.lifecycle": [
     4,
+    [],
     ([, warranty, replacement, asOf]) => {
-      const warrantyDays = remaining(warranty, asOf),
-        replacementDays = remaining(replacement, asOf);
+      const warrantyDays = remaining(warranty, asOf, 2, 4),
+        replacementDays = remaining(replacement, asOf, 3, 4);
       return {
         warrantyDays,
         replacementDays,
@@ -225,9 +236,10 @@ const checks = {
   ],
   "maint.schedule": [
     3,
+    [3],
     ([, due, notice]) => {
       return {
-        reminder: new Date(date(due) - days(notice) * day)
+        reminder: new Date(date(due, 2) - days(notice, 3) * day)
           .toISOString()
           .slice(0, 10),
       };
@@ -235,12 +247,13 @@ const checks = {
   ],
   "maint.failures": [
     4,
+    [2, 3, 4],
     ([, scheduled, downtime, failures]) => {
-      const s = num(scheduled),
-        d = num(downtime),
-        f = integer(failures),
+      const s = num(scheduled, 2),
+        d = num(downtime, 3),
+        f = integer(failures, 4),
         availabilityPct = ratio(s - d, s);
-      need(d <= s);
+      need(d <= s, 3);
       return {
         availabilityPct,
         downtimeHours: d,
@@ -254,10 +267,11 @@ const checks = {
   ],
   "maint.parts": [
     4,
+    [2, 3, 4],
     ([, stock, min, incoming]) => {
-      const s = integer(stock),
-        m = integer(min),
-        i = integer(incoming);
+      const s = integer(stock, 2),
+        m = integer(min, 3),
+        i = integer(incoming, 4);
       return {
         shortfallNow: Math.max(0, m - s),
         shortfallAfterIncoming: Math.max(0, m - s - i),
@@ -267,9 +281,10 @@ const checks = {
   ],
   "maint.energy": [
     3,
+    [2, 3],
     ([, kwh, tariff]) => {
-      const consumption = fixed(kwh, 4),
-        price = fixed(tariff, 4);
+      const consumption = fixed(kwh, 2, 4),
+        price = fixed(tariff, 3, 4);
       return {
         energyCostEUR: money((consumption * price + 500000n) / 1000000n),
       };
@@ -277,22 +292,24 @@ const checks = {
   ],
   "maint.sla": [
     4,
+    [2, 3, 4],
     ([, due, within, target]) => {
-      const n = integer(due),
-        g = integer(within),
+      const n = integer(due, 2),
+        g = integer(within, 3),
         slaPct = ratio(g, n);
       return {
         slaPct,
         missed: n - g,
-        screening: status((g / n) * 100 < percent(target)),
+        screening: status((g / n) * 100 < percent(target, 4)),
       };
     },
   ],
   "maint.cost": [
     5,
+    [2, 3, 4, 5],
     ([, repair, future, replacement, maintenance]) => {
-      const a = fixed(repair) + fixed(future),
-        b = fixed(replacement) + fixed(maintenance);
+      const a = fixed(repair, 2) + fixed(future, 3),
+        b = fixed(replacement, 4) + fixed(maintenance, 5);
       return {
         repairScenarioEUR: money(a),
         replacementScenarioEUR: money(b),
@@ -304,14 +321,11 @@ const checks = {
 export function calculateInfrastructure(task, source) {
   const rule = checks[task];
   need(rule);
-  const rows = source
-    .split("\n")
-    .map((row, i) => ({ row, line: i + 1 }))
-    .filter((x) => x.row.trim());
-  need(rows.length && rows.length <= 500);
-  return rows.map(({ row, line }) => {
-    const fields = row.split(/[|\t]/).map((s) => s.trim());
-    need(fields.length === rule[0] && fields.every(Boolean));
-    return { line, label: fields[0], evidence: row, ...rule[1](fields) };
-  });
+  const [width, numeric, evaluate] = rule;
+  return table(source, width, numeric, (fields, row, line) => ({
+    line,
+    label: fields[0],
+    evidence: row,
+    ...evaluate(fields),
+  }));
 }

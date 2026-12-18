@@ -1,3 +1,4 @@
+process.env.MI_USER_RPM = "600"; // Exercise the entire catalogue as one fictional user.
 Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
 delete process.env.MI_TASKS;
 import assert from "node:assert/strict";
@@ -152,3 +153,31 @@ console.log(
     catalog.length +
     " workflows, permissions, history, chunking and calculations passed",
 );
+
+for (const [task, , , , labels, sample] of catalog) {
+  if (labels || task === "legal.compare") continue;
+  const normalize = items => items.map(({evidence,...rest})=>rest);
+  assert.deepEqual(normalize(calculate(task,sample.replaceAll("|",";"))),
+    normalize(calculate(task,sample)),task);
+}
+const vatRow = "Fiction;INV;10,05;21";
+const vatHeader = "Piegādātājs;Rēķins;Summa;PVN";
+const vatRows = calculate("finance.vat",vatHeader+"\n\n"+vatRow);
+assert.equal(vatRows[0].line,3);
+assert.equal(vatRows[0].gross,"12.16");
+assert.equal(calculate("maint.cost","Asset;Repair;Future;New;Maintenance\nA;1;2;3;4")[0].line,2);
+assert.equal(calculate("it.assets","Asset;Team;State\nA;IT;New").length,2);
+assert.equal(calculate("finance.vat",vatHeader+"\n"+(vatRow+"\n").repeat(500)).length,500);
+for (const [task,source,row,column] of [
+  ["finance.vat",vatHeader+"\n"+(vatRow+"\n").repeat(501),502,1],
+  ["finance.vat",vatHeader+"\n"+vatHeader+"\n"+vatRow,2,3],
+  ["finance.vat","A;B;mistake;21\n"+vatRow,1,3],
+  ["finance.vat","A;B;1e3;2e1\n"+vatRow,1,3],
+  ["finance.vat","A;B;10,055;21",1,3],
+  ["finance.vat","A;B;10;101",1,4],
+  ["finance.reconcile","A;1;2\n\nB;1;",3,3],
+  ["infra.health","Server;CPU;RAM;Disk\nA;1;102;1",2,3],
+  ["maint.schedule","A;2028-01-01;4000",1,3],
+  ["maint.cost","A;1;2;3;4.005",1,5],
+  ["project.schedule","A;2028-01-01",1,3],
+]) assert.throws(()=>calculate(task,source),{name:"RangeError",message:"Check input",row,column});

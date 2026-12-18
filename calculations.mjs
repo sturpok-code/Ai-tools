@@ -1,11 +1,13 @@
 import { calculateInfrastructure } from "./infrastructure.mjs";
 import { diffLines } from "diff";
 
-function requireValid(value) {
-  if (!value) throw new RangeError("Check input");
-}
-function cents(s) {
-  requireValid(/^-?\d{1,10}([.,]\d{1,2})?$/.test(s));
+import { check as requireValid, table } from "./rows.mjs";
+const numeric = {
+  "finance.vat": [3,4], "finance.reconcile": [2,3], "management.kpi": [2,3],
+  "procurement.quotes": [2,3,4], "legal.renewals": [3], "procurement.contracts": [3],
+};
+function cents(s, column) {
+  requireValid(/^-?\d{1,10}([.,]\d{1,2})?$/.test(s), column);
   const [whole, part = ""] = s.replace("-", "").split(/[.,]/);
   return BigInt(whole + part.padEnd(2, "0")) * (s.startsWith("-") ? -1n : 1n);
 }
@@ -15,11 +17,11 @@ function money(n) {
     (n < 0n ? "-" : "") + a / 100n + "." + String(a % 100n).padStart(2, "0")
   );
 }
-function date(s) {
+function date(s, column) {
   requireValid(
     /^20\d\d-\d\d-\d\d$/.test(s) &&
       Number.isFinite(Date.parse(s)) &&
-      new Date(s).toISOString().startsWith(s),
+      new Date(s).toISOString().startsWith(s), column,
   );
   return Date.parse(s);
 }
@@ -42,25 +44,18 @@ export function calculate(task, source) {
       }));
   }
   const seen = new Set();
-  const rows = source.split("\n").filter((x) => x.trim());
-  requireValid(rows.length > 0 && rows.length <= 500);
-  const result = rows.map((row, i) => {
-    const fields = row.split(/[|\t]/).map((s) => s.trim());
-    const [name, b, c, d] = fields;
-    requireValid(
-      fields.every(Boolean) &&
-        fields.length ===
-          (["finance.vat", "procurement.quotes"].includes(task) ? 4 : 3),
-    );
-    const item = { line: i + 1, label: name, evidence: row };
+  const width = ["finance.vat", "procurement.quotes"].includes(task) ? 4 : 3;
+  const result = table(source, width, numeric[task] ?? [], ([name,b,c,d], row, line) => {
+    const item = { line, label: name, evidence: row };
     switch (task) {
       case "finance.vat": {
         const key = JSON.stringify(
           [name, b].map((x) => x.normalize("NFKC").toLowerCase()),
         );
-        const net = cents(c),
-          rate = cents(d);
-        requireValid(rate >= 0n && rate <= 10000n && net >= 0n);
+        const net = cents(c, 3),
+          rate = cents(d, 4);
+        requireValid(net >= 0n, 3);
+        requireValid(rate >= 0n && rate <= 10000n, 4);
         const tax = (net * rate + 5000n) / 10000n;
         Object.assign(item, {
           vat: money(tax),
@@ -72,10 +67,10 @@ export function calculate(task, source) {
       }
       case "finance.reconcile":
       case "management.kpi":
-        item.delta = money(cents(c) - cents(b));
+        item.delta = money(cents(c, 3) - cents(b, 2));
         if (task === "finance.reconcile") {
-          const plan = cents(b),
-            delta = cents(c) - plan;
+          const plan = cents(b, 2),
+            delta = cents(c, 3) - plan;
           const abs = (n) => (n < 0n ? -n : n);
           item.variancePct =
             plan === 0n
@@ -87,13 +82,10 @@ export function calculate(task, source) {
         }
         break;
       case "procurement.quotes": {
-        requireValid(
-          /^\d{1,8}$/.test(c) &&
-            Number(c) > 0 &&
-            cents(b) >= 0n &&
-            cents(d) >= 0n,
-        );
-        item.total = money(cents(b) * BigInt(c) + cents(d));
+        requireValid(cents(b, 2) >= 0n, 2);
+        requireValid(/^\d{1,8}$/.test(c) && Number(c) > 0, 3);
+        requireValid(cents(d, 4) >= 0n, 4);
+        item.total = money(cents(b, 2) * BigInt(c) + cents(d, 4));
         break;
       }
       case "it.assets": {
@@ -104,13 +96,13 @@ export function calculate(task, source) {
       }
       case "legal.renewals":
       case "procurement.contracts":
-        requireValid(/^\d{1,3}$/.test(c));
-        item.reminder = new Date(date(b) - Number(c) * 86400000)
+        requireValid(/^\d{1,3}$/.test(c), 3);
+        item.reminder = new Date(date(b, 2) - Number(c) * 86400000)
           .toISOString()
           .slice(0, 10);
         break;
       case "project.schedule":
-        requireValid(date(c) >= date(b));
+        requireValid(date(c, 3) >= date(b, 2), 3);
         item.start = b;
         item.end = c;
         break;
