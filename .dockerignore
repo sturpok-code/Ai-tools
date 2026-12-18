@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!server.mjs
+!handler.mjs
+!history.mjs
+!deployment.mjs
+!policy.mjs
+!catalog.mjs
+!infrastructure-catalog.mjs
+!calculations.mjs
+!rows.mjs
+!infrastructure.mjs
+!prompts.mjs
+!examples.mjs
+!review.mjs

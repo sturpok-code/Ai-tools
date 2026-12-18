@@ -26,7 +26,7 @@ Sample for project.risks
 
 ## File imports
 
-Choose a fictional UTF-8 TXT, CSV or TSV file, text PDF, DOCX or XLSX up to 5 MiB. Imports replace the editor. Inspect the text before sending it. CSV is read as plain text, so convert comma-separated fields to pipes or tabs for calculations. PDF extraction supports up to 80 text pages and has no OCR. Word reads main body paragraphs. XLSX reads raw values from xl/worksheets/sheet1.xml, including potentially hidden rows, and rejects formulas. Dates may be serial numbers. Formatting, comments, other sheets, headers, reading order and tracked changes may be missing or misleading. Only import trusted samples. Browser extraction is not malware scanning.
+Choose a fictional UTF-8 TXT, CSV or TSV file, text PDF, DOCX or XLSX up to 5 MiB. Imports replace the editor. Inspect the text before sending it. CSV is read as plain text, so convert comma-separated fields to pipes, tabs or semicolons for calculations. PDF extraction supports up to 80 text pages and has no OCR. If any page has no extractable text the entire import is rejected. Word reads main body paragraphs. XLSX reads raw values from xl/worksheets/sheet1.xml, including potentially hidden rows, and rejects formulas. Dates may be serial numbers. Formatting, comments, other sheets, headers, reading order and tracked changes may be missing or misleading. Only import trusted samples. Browser extraction is not malware scanning.
 
 ## Optional Microsoft features
 
