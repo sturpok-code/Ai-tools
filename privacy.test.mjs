@@ -8,3 +8,17 @@ test("privacy patterns preserve line mapping", () => {
 test("ordinary text remains unchanged", () => {
   assert.equal(redactContacts("Review section 12\nTotal 150 EUR"), "Review section 12\nTotal 150 EUR");
 });
+
+import { openHistory } from "./history.mjs";
+test("subject rights isolate users", () => {
+ const db = openHistory(":memory:", "tenant-a", {MI_HISTORY_KEY:"ab".repeat(32)});
+ try {
+  db.record("subject-a","finance.test",1);
+  db.record("subject-b","finance.test",2);
+  assert.equal(db.exportSubject("subject-a").length,1);
+  assert.equal(db.eraseSubject("subject-a"),1);
+  assert.equal(db.exportSubject("subject-a").length,0);
+  assert.equal(db.exportSubject("subject-b").length,1);
+  assert.equal(db.eraseSubject("subject-a"),0);
+ } finally { db.close(); }
+});
