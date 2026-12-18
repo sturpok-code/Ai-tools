@@ -28,6 +28,9 @@ export function openHistory(path, tenant, env = process.env) {
   const timer = setInterval(purge, 3600000);
   timer.unref();
   return {
+    check() {
+      db.prepare("SELECT 1 FROM reviews_v2 LIMIT 1").get();
+    },
     record(id, task, count) {
       db.prepare("INSERT INTO reviews_v2 VALUES(?,?,?,?,?)").run(
         tenant,

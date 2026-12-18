@@ -1,3 +1,4 @@
+import { limitOptions } from "./limits.mjs";
 import { tasks, guid } from "./policy.mjs";
 export const pilotTasks = [
   "maint.cost",
@@ -6,12 +7,27 @@ export const pilotTasks = [
   "project.risks",
   "infra.incident",
 ];
+export function apiPort(env) {
+  const value = env.MI_PORT ?? "8080";
+  if (
+    !/^[1-9]\d{3,4}$/.test(value) ||
+    Number(value) < 1024 ||
+    Number(value) > 65535
+  )
+    throw Error("Invalid MI_PORT");
+  return Number(value);
+}
 export function deployment(env) {
+  apiPort(env);
   if (
     ![env.TENANT_ID, env.CLIENT_ID, env.API_ID].every((x) => guid.test(x)) ||
     env.CLIENT_ID.toLowerCase() === env.API_ID.toLowerCase()
   )
     throw Error("Check Entra IDs");
+  limitOptions(env);
+  for (const option of ["MI_REQUEST_LOG", "MI_AUDIT"])
+    if (env[option] !== undefined && !["true", "false"].includes(env[option]))
+      throw Error("Invalid logging setting");
   if (!["true", "false"].includes(env.MI_REDACT_CONTACTS ?? "true"))
     throw Error("Invalid redaction setting");
   const mode = env.MI_MODE ?? "pilot";

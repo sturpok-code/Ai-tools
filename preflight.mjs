@@ -15,6 +15,13 @@ export function checkConfig(env) {
       throw Error("Cannot read the configured certificate path");
     }
   }
+  if (env.MI_LIMIT_DB) {
+    try {
+      accessSync(dirname(env.MI_LIMIT_DB), constants.W_OK);
+    } catch {
+      throw Error("Limit directory is not writable");
+    }
+  }
   if (env.MI_HISTORY_DB) {
     historyOptions(env);
     if (!isAbsolute(env.MI_HISTORY_DB))
