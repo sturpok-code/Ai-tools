@@ -111,7 +111,7 @@ test("Paired time includes losses and flags quality issues", () => {
 });
 
 import { GlobalWorkerOptions } from "pdfjs-dist";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { parsers } from "prettier/plugins/babel";
 import { catalog } from "../catalog.mjs";
 import { calculate } from "../calculations.mjs";
@@ -186,11 +186,12 @@ test("English and Latvian message keys, tool names, labels and hints match", () 
     }
   }
   // Existing React components express each translation as t(English, Latvian).
-  for (const file of ["app.js", "Timing.js", "reports.js"]) {
+  let count = 0;
+  for (const file of readdirSync(new URL(".", import.meta.url))) {
+    if (!file.endsWith(".js") || file.endsWith(".test.js")) continue;
     const ast = parsers.babel.parse(
       readFileSync(new URL(file, import.meta.url), "utf8"),
     );
-    let count = 0;
     function visit(node) {
       if (!node || typeof node !== "object") return;
       if (node.type === "CallExpression" && node.callee.name === "t") {
@@ -210,6 +211,6 @@ test("English and Latvian message keys, tool names, labels and hints match", () 
       for (const value of Object.values(node)) visit(value);
     }
     visit(ast.program);
-    assert.ok(count > 0, file);
   }
+  assert.ok(count > 0, "No translation calls found");
 });
