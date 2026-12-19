@@ -4,7 +4,7 @@ import { checkConfig } from "./preflight.mjs";
 import { evidencePrompt } from "./prompts.mjs";
 import { deployment } from "./deployment.mjs";
 import { reviewEvidence, redactContacts } from "./review.mjs";
-import { OnBehalfOfCredential } from "@azure/identity";
+import { createMicrosoft } from "./microsoft.mjs";
 import { calculate } from "./calculations.mjs";
 import { openHistory } from "./history.mjs";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -22,7 +22,7 @@ import {
 
 export function buildHandler({
   ManagedIdentityCredential,
-  DelegatedCredential = OnBehalfOfCredential,
+  DelegatedCredential,
   createRemoteJWKSet,
   jwtVerify,
   fetch,
@@ -36,61 +36,26 @@ export function buildHandler({
   const authority = "https://login.microsoftonline.com/" + tenant;
   const issuer = authority + "/v2.0";
   const keys = createRemoteJWKSet(new URL(authority + "/discovery/v2.0/keys"));
-  const identity = new ManagedIdentityCredential();
-  const aiScope = "https://cognitiveservices.azure.com/.default";
-
-  async function azure(url, scope, body, credential = identity) {
-    const { token } = await credential.getToken(scope);
-    const r = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(25000),
-      method: body ? "POST" : "GET",
-      headers: {
-        Authorization: "Bearer " + token,
-        "Content-Type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!r.ok) throw Error();
-    return r.json();
-  }
+  const microsoft = createMicrosoft({
+    env,
+    graph,
+    tenant,
+    audience,
+    ManagedIdentityCredential,
+    DelegatedCredential,
+    fetch,
+  });
 
   async function screen(prompt, source, phase) {
     phase("shields");
-    const scan = await azure(
-      "https://" +
-        env.SAFETY_RESOURCE +
-        ".cognitiveservices.azure.com/contentsafety/text:shieldPrompt?api-version=2024-09-01",
-      aiScope,
-      { userPrompt: prompt, documents: [source] },
-    );
+    const scan = await microsoft.shield(prompt, source);
     return cleared(scan);
   }
 
   async function analyzeChunk(task, prompt, source) {
     const [, ...labels] = tasks.get(task);
     const lines = source.split("\n");
-    const result = await azure(
-      "https://" +
-        env.OPENAI_RESOURCE +
-        ".openai.azure.com/openai/v1/chat/completions",
-      aiScope,
-      {
-        model: env.DEPLOYMENT,
-        store: false,
-        max_completion_tokens: 1300,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: prompt },
-          {
-            role: "user",
-            content: JSON.stringify(
-              lines.map((text, i) => ({ line: i + 1, text })),
-            ),
-          },
-        ],
-      },
-    );
+    const result = await microsoft.classify(prompt, lines);
     const choice = result.choices[0];
     if (choice.finish_reason !== "stop" || choice.message.refusal)
       throw Error();
@@ -261,23 +226,7 @@ export function buildHandler({
           return end(403);
       }
       stage = "entitlement";
-      const delegated = graph === "delegated";
-      const credential = delegated
-        ? new DelegatedCredential({
-            tenantId: tenant,
-            clientId: audience,
-            certificatePath: env.MI_OBO_CERTIFICATE,
-            userAssertionToken: auth.slice(7),
-          })
-        : identity;
-      const user = await azure(
-        "https://graph.microsoft.com/v1.0/" +
-          (delegated ? "me" : "users/" + oid) +
-          "?$select=id,accountEnabled,userType,licenseAssignmentStates",
-        "https://graph.microsoft.com/" + (delegated ? "User.Read" : ".default"),
-        undefined,
-        credential,
-      );
+      const user = await microsoft.lookupUser(oid, auth.slice(7));
       const allowed = (t) =>
         enabled.has(t) && policy(c, t, user, skus[tasks.get(t)[0]]);
       if (discovery) {

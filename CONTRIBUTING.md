@@ -15,6 +15,7 @@ Setup replaces both node_modules directories from the lockfiles with dependency 
 | --- | --- | --- |
 | Sign-in or token rejection | server.mjs, handler.mjs, policy.mjs | `node auth.test.mjs` |
 | Forbidden workflow, wrong role or SKU | catalog.mjs, deployment.mjs, handler.mjs | `node workflow.test.mjs` |
+| Graph, Prompt Shields or Azure OpenAI request failure | microsoft.mjs | `node pilot.test.mjs` |
 | Blocked document or unexpected provider response | policy.mjs, handler.mjs | `node flow.test.mjs` |
 | Incorrect evidence or chunk boundaries | prompts.mjs, examples.mjs, review.mjs | `node review.test.mjs` |
 | Wrong totals or input positions | rows.mjs, calculations.mjs | `npm test` |
@@ -27,6 +28,7 @@ For failures on a running host, use the [operations guide](docs/operations.md). 
 
 ## Keep the boundaries clear
 
+- Keep Microsoft URLs, credentials and request formats in microsoft.mjs. The handler validates token claims and provider replies. Test changes with injected credentials and fetch, then run `node flow.test.mjs` to check denial paths.
 - The API decides access. The browser only displays the tasks and history returned by the API. Keep denied, malformed and unavailable-service cases covered alongside successful requests.
 - The browser entry point owns sign-in, request state and reset on edit. Results can be sorted, but ratings belong to the original input index. Keep exports tied to that index. Use paired English and Latvian arguments to t() in top-level web modules.
 - For a new calculator, follow finance.vat through the catalogue, parser, calculation and web/reports.js. Test the English and Latvian examples, one invalid row and the role denial. Check the pilot allowlist separately. Keep CSV output restricted to approved fields.
