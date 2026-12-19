@@ -3,7 +3,7 @@ delete process.env.MI_TASKS;
 const id='11111111-1111-1111-1111-111111111111', api=id.replace('1','2')
 const env={TENANT_ID:id,CLIENT_ID:id,API_ID:api,LEGAL_SKU:id,FINANCE_SKU:id,PROJECT_SKU:id,SAFETY_RESOURCE:'s',OPENAI_RESOURCE:'o',DEPLOYMENT:'m'}
 Object.assign(process.env,env)
-const {buildHandler}=await import('./handler.mjs')
+const {buildHandler}=await import('../../backend/api/handler.mjs')
 let count=0
 for(const [mode,status,calls] of [['normal',200,3],['business',200,3],['blocked',422,0],['hidden',422,0],['badformat',400,0],['shieldPrompt',422,2],['shieldMalformed',422,2],['badToken',401,0],['role',403,0],['license',403,1],['shield',422,2],['offline',503,1],['badresult',503,3],['extra',400,0]]){
 let n=0,shielded=false

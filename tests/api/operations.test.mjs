@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { apiPort } from "./deployment.mjs";
+import { apiPort } from "../../backend/operations/deployment.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -13,11 +13,11 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
-import { openLimits } from "./limits.mjs";
-import { apiServer } from "./server.mjs";
-import { benchmark } from "./sandbox.mjs";
-import { checkConfig } from "./preflight.mjs";
-import cases from "./evaluation.json" with { type: "json" };
+import { openLimits } from "../../backend/operations/limits.mjs";
+import { apiServer } from "../../server.mjs";
+import { benchmark } from "../../sandbox.mjs";
+import { checkConfig } from "../../preflight.mjs";
+import cases from "../../evaluation.json" with { type: "json" };
 
 const guid = (n) => String(n).repeat(8) + "-1111-1111-1111-111111111111";
 const env = {
@@ -85,7 +85,7 @@ test("Two independent stores enforce shared concurrency, rolling traffic and iso
         "--input-type=module",
         "-e",
         `
-      import {openLimits} from "./limits.mjs";
+      import {openLimits} from "./backend/operations/limits.mjs";
       const other=openLimits(process.env);
       const slot=other.acquire("${guid(1)}");
       other.close();

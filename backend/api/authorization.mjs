@@ -1,4 +1,4 @@
-import { tenant, client, guid, policy, tasks } from "./policy.mjs";
+import { tenant, client, guid, policy, tasks } from "../policy/policy.mjs";
 export function createVerifier(createRemoteJWKSet, jwtVerify, audience) {
   const authority = "https://login.microsoftonline.com/" + tenant;
   const issuer = authority + "/v2.0";

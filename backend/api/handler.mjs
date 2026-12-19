@@ -1,10 +1,10 @@
-import { openLimits } from "./limits.mjs";
-import { checkConfig } from "./preflight.mjs";
-import { deployment } from "./deployment.mjs";
-import { createMicrosoft } from "./microsoft.mjs";
-import { openHistory } from "./history.mjs";
+import { openLimits } from "../operations/limits.mjs";
+import { checkConfig } from "../../preflight.mjs";
+import { deployment } from "../operations/deployment.mjs";
+import { createMicrosoft } from "../providers/microsoft.mjs";
+import { openHistory } from "../operations/history.mjs";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { tenant } from "./policy.mjs";
+import { tenant } from "../policy/policy.mjs";
 import { requestError, readInput } from "./validation.mjs";
 import {
   createVerifier,

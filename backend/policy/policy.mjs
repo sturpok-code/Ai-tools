@@ -1,4 +1,4 @@
-import { catalog } from "./catalog.mjs";
+import { catalog } from "../catalog/catalog.mjs";
 const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const tenant = process.env.TENANT_ID;
 const client = process.env.CLIENT_ID;

@@ -1,4 +1,4 @@
-import { check as need } from "./rows.mjs";
+import { check as need } from "../calculations/rows.mjs";
 import {
   day,
   num,

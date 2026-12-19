@@ -1,4 +1,4 @@
-import { calculateInfrastructure } from "./infrastructure.mjs";
+import { calculateInfrastructure } from "../infrastructure/infrastructure.mjs";
 import { diffLines } from "diff";
 
 import { check as requireValid, table } from "./rows.mjs";

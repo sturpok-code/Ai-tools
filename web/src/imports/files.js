@@ -1,7 +1,5 @@
 import { normalizeReviewText } from "./input.js";
 import { unzipSync, strFromU8 } from "fflate";
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
 const limit = 5 * 1024 * 1024;
 function check(value) {
   if (!value) throw Error("Unsupported or oversized document");
@@ -94,6 +92,9 @@ export async function readFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let value;
   if (ext === "pdf") {
+    const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
+    if (typeof window !== "undefined")
+      GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
     const job = getDocument({
       data: bytes,
       isEvalSupported: false,

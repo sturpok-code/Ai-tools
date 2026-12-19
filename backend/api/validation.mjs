@@ -1,5 +1,5 @@
-import { privacyAllowed } from "./privacy-policy.mjs";
-import { tasks, clean, validSourceFormat } from "./policy.mjs";
+import { privacyAllowed } from "../policy/privacy-policy.mjs";
+import { tasks, clean, validSourceFormat } from "../policy/policy.mjs";
 export function requestError(req) {
   if (req.method !== "POST" || !["/review", "/access"].includes(req.url))
     return 404;

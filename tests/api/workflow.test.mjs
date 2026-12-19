@@ -3,9 +3,9 @@ process.env.MI_USER_RPM = "600"; // Exercise the entire catalogue as one fiction
 Object.assign(process.env,{MI_MODE:"enterprise",MI_GRAPH_MODE:"application",MI_AI_ENABLED:"true",MI_HISTORY_DB:"",MI_HISTORY_KEY:"ab".repeat(32)});
 delete process.env.MI_TASKS;
 import assert from "node:assert/strict";
-import { calculate } from "./calculations.mjs";
-import { catalog } from "./catalog.mjs";
-import { openHistory } from "./history.mjs";
+import { calculate } from "../../backend/calculations/calculations.mjs";
+import { catalog } from "../../backend/catalog/catalog.mjs";
+import { openHistory } from "../../backend/operations/history.mjs";
 const id = "11111111-1111-1111-1111-111111111111";
 Object.assign(process.env, {
   TENANT_ID: id,
@@ -19,7 +19,7 @@ Object.assign(process.env, {
 const roles = [...new Set(catalog.map((x) => "MI." + x[1]))];
 for (const role of roles)
   process.env[role.slice(3).toUpperCase() + "_SKU"] = id;
-const { buildHandler } = await import("./handler.mjs");
+const { buildHandler } = await import("../../backend/api/handler.mjs");
 const claims = { oid: id, tid: id, azp: id, ver: "2.0", scp: "MI.Run", roles };
 const license = { skuId: id, state: "Active", error: "None" };
 let aiCalls = 0,
@@ -185,8 +185,8 @@ for (const [task,source,row,column] of [
 
 // Exercise the entire HTTP path with fictional Graph, Shield and model replies.
 // This checks wiring only. The mock always proposes the first permitted label.
-const {apiServer}=await import("./server.mjs");
-const {benchmark}=await import("./sandbox.mjs");
+const {apiServer}=await import("../../server.mjs");
+const {benchmark}=await import("../../sandbox.mjs");
 const {once}=await import("node:events");
 const server=apiServer(handle);
 server.listen(0,"127.0.0.1");

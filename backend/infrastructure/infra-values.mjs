@@ -1,4 +1,4 @@
-import { check as need } from "./rows.mjs";
+import { check as need } from "../calculations/rows.mjs";
 export function num(v, col) {
   need(/^\d{1,10}([.,]\d{1,4})?$/.test(v), col);
   return Number(v.replace(",", "."));

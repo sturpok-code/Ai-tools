@@ -1,6 +1,6 @@
 import React from "react";
 import { Select } from "@fluentui/react-components";
-import { catalog } from "../../../catalog.mjs";
+import { catalog } from "../../../backend/catalog/catalog.mjs";
 const h = React.createElement;
 export function TaskPicker({
   t,

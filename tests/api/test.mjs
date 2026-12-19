@@ -1,6 +1,6 @@
 process.env.TENANT_ID='tenant'
 process.env.CLIENT_ID='client'
-const {tasks,policy,validSourceFormat,clean,cleared,extract,tenant,client}=await import('./policy.mjs')
+const {tasks,policy,validSourceFormat,clean,cleared,extract,tenant,client}=await import('../../backend/policy/policy.mjs')
 const oid='11111111-1111-1111-1111-111111111111'
 const a={skuId:oid,state:'Active',error:null}
 const user={id:oid,userType:'Member',accountEnabled:true,licenseAssignmentStates:[a]}

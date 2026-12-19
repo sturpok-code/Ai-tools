@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reviewEvidence, redactContacts } from "./review.mjs";
+import { reviewEvidence, redactContacts } from "../../backend/review/review.mjs";
 
 test("privacy boundary screens minimised text before classification", async () => {
  const source = "Contact fictional@example.invalid about a deadline";

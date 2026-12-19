@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import fixtures from "./evaluation.json" with { type: "json" };
-import { tasks } from "./policy.mjs";
+import { tasks } from "./backend/policy/policy.mjs";
 export function evaluate(actual) {
   if (
     !actual ||

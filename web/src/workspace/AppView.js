@@ -7,7 +7,7 @@ import {
   Title1,
 } from "@fluentui/react-components";
 const h = React.createElement;
-import { findTask } from "../../../catalog.mjs";
+import { findTask } from "../../../backend/catalog/catalog.mjs";
 import { reviewMessage } from "../imports/input.js";
 import { formats } from "../results/reports.js";
 import { Results } from "../results/Results.js";

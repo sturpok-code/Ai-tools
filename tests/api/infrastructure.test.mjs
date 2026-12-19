@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { calculate } from "./calculations.mjs";
-import { convertSnapshot } from "./integrations/snapshots.mjs";
+import { calculate } from "../../backend/calculations/calculations.mjs";
+import { convertSnapshot } from "../../integrations/snapshots.mjs";
 const one = (task, source) => calculate(task, source)[0];
 const check = (task, source, key, val) =>
   assert.equal(one(task, source)[key], val, task);

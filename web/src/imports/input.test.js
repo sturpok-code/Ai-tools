@@ -4,7 +4,7 @@ import { DOMParser } from "@xmldom/xmldom";
 import { zipSync, strToU8 } from "fflate";
 import { readFile, graphImport } from "./files.js";
 import { normalizeReviewText, reviewMessage } from "./input.js";
-import { clean } from "../../../policy.mjs";
+import { clean } from "../../../backend/policy/policy.mjs";
 
 globalThis.DOMParser = DOMParser;
 
@@ -113,8 +113,8 @@ test("Paired time includes losses and flags quality issues", () => {
 import { GlobalWorkerOptions } from "pdfjs-dist";
 import { globSync, readFileSync } from "node:fs";
 import { parsers } from "prettier/plugins/babel";
-import { catalog } from "../../../catalog.mjs";
-import { calculate } from "../../../calculations.mjs";
+import { catalog } from "../../../backend/catalog/catalog.mjs";
+import { calculate } from "../../../backend/calculations/calculations.mjs";
 import { formats, examplesLV } from "../results/reports.js";
 import { messages } from "./input.js";
 

@@ -3,8 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openHistory } from "./history.mjs";
-import { reviewEvidence } from "./review.mjs";
+import { openHistory } from "../../backend/operations/history.mjs";
+import { reviewEvidence } from "../../backend/review/review.mjs";
 const id = "11111111-1111-1111-1111-111111111111",
   api = id.replaceAll("1", "2");
 for (const k of Object.keys(process.env))
@@ -18,8 +18,8 @@ const base = {
   MI_OBO_CERTIFICATE: "fixture.pem",
 };
 Object.assign(process.env, base);
-const { deployment } = await import("./deployment.mjs");
-const { buildHandler } = await import("./handler.mjs");
+const { deployment } = await import("../../backend/operations/deployment.mjs");
+const { buildHandler } = await import("../../backend/api/handler.mjs");
 assert.deepEqual([...deployment(base).enabled], ["maint.cost"]);
 for (const invalid of [
   { MI_MODE: "demo" },
@@ -114,7 +114,7 @@ const services = {
   },
 };
 // Invalid mode and missing service tokens must never reach the network.
-const { createMicrosoft } = await import("./microsoft.mjs");
+const { createMicrosoft } = await import("../../backend/providers/microsoft.mjs");
 let attempted = false;
 const transport = {
   ...services,

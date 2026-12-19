@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { tasks } from "./policy.mjs";
-import { checkConfig } from "./preflight.mjs";
-import { evidencePrompt } from "./prompts.mjs";
-import { reviewEvidence, redactContacts } from "./review.mjs";
+import { tasks } from "../../backend/policy/policy.mjs";
+import { checkConfig } from "../../preflight.mjs";
+import { evidencePrompt } from "../../backend/review/prompts.mjs";
+import { reviewEvidence, redactContacts } from "../../backend/review/review.mjs";
 
 const source = [
   "x".repeat(3910),
@@ -91,17 +91,17 @@ assert.throws(() =>
 assert.throws(() =>
   checkConfig({ ...env, MI_MODE: "enterprise", MI_HISTORY_DB: "/example.db" }),
 );
-const readme = readFileSync(new URL("./README.md", import.meta.url), "utf8");
+const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
 const sample = JSON.parse(readme.split("```json\n")[1].split("\n```")[0]);
 assert.ok(checkConfig(env).enabled.includes(sample.task));
-const { calculate } = await import("./calculations.mjs");
+const { calculate } = await import("../../backend/calculations/calculations.mjs");
 assert.equal(calculate(sample.task, sample.source)[0].lowerCost, "repair");
 console.log(
   "Screen-before-inference, overlap, prompt catalogue, deployment and README tests passed",
 );
-import { demonstrations } from "./examples.mjs";
-import { evaluate } from "./evaluate.mjs";
-import cases from "./evaluation.json" with { type: "json" };
+import { demonstrations } from "../../backend/review/examples.mjs";
+import { evaluate } from "../../evaluate.mjs";
+import cases from "../../evaluation.json" with { type: "json" };
 const perfect = Object.fromEntries(cases.map((c) => [c.id, c.expected]));
 assert.equal(evaluate(perfect).scores.overall.f1, 1);
 for (const [task, [, ...labels]] of tasks) {

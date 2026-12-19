@@ -1,5 +1,5 @@
 import { demonstrations } from "./examples.mjs";
-import { tasks } from "./policy.mjs";
+import { tasks } from "../policy/policy.mjs";
 
 // Only trusted catalogue data and fixed guidance enter the system message.
 const guidance = new Map([

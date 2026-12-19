@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { findTask } from "../../../catalog.mjs";
+import { findTask } from "../../../backend/catalog/catalog.mjs";
 import { Results } from "./Results.js";
 import { History } from "./History.js";
 

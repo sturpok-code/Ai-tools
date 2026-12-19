@@ -26,7 +26,7 @@ Object.assign(process.env, {
   OPENAI_RESOURCE: "test",
   DEPLOYMENT: "test",
 });
-const { buildHandler } = await import("./handler.mjs");
+const { buildHandler } = await import("../../backend/api/handler.mjs");
 const keys = await generateKeyPair("RS256"),
   other = await generateKeyPair("RS256");
 const jwk = await exportJWK(keys.publicKey);

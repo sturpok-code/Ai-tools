@@ -1,7 +1,7 @@
-import { evidencePrompt } from "./prompts.mjs";
-import { reviewEvidence, redactContacts } from "./review.mjs";
-import { calculate } from "./calculations.mjs";
-import { tasks, cleared, extract } from "./policy.mjs";
+import { evidencePrompt } from "../review/prompts.mjs";
+import { reviewEvidence, redactContacts } from "../review/review.mjs";
+import { calculate } from "../calculations/calculations.mjs";
+import { tasks, cleared, extract } from "../policy/policy.mjs";
 export function createProcessor(env, microsoft) {
   async function screen(prompt, source, phase) {
     phase("shields");

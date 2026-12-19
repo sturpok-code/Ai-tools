@@ -1,3 +1,4 @@
+import { calculate } from "../../../backend/calculations/calculations.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -51,6 +52,13 @@ async function workspace(t, replies) {
         available: ["finance.vat", "legal.clauses"],
         mode: "pilot",
       });
+    const { task, source } = JSON.parse(options.body);
+    if (task === "finance.vat" && !replies.length) {
+      return Response.json({
+        reviewRequired: true,
+        items: calculate(task, source),
+      });
+    }
     const [status, body] = replies.shift();
     return Response.json(body, { status });
   });
@@ -79,12 +87,7 @@ async function workspace(t, replies) {
 }
 
 test("sign in, review an example, clear results and sign out", async (t) => {
-  const { host, click, calls, auth } = await workspace(t, [
-    [
-      200,
-      { reviewRequired: true, items: [{ vat: 21, evidence: "Example C" }] },
-    ],
-  ]);
+  const { host, click, calls, auth } = await workspace(t, []);
   await click("Use example");
   const source = host.querySelector("#source").value;
   assert.ok(source.length);
@@ -93,8 +96,12 @@ test("sign in, review an example, clear results and sign out", async (t) => {
     ["/access", {}],
     ["/review", { task: "finance.vat", source }],
   ]);
-  assert.match(host.textContent, /Results · 1/);
-  assert.match(host.textContent, /VAT 21/);
+  assert.match(host.textContent, /Results · 2/);
+  assert.match(host.textContent, /VAT 21\.00 · Gross 121\.00/);
+  assert.match(
+    host.textContent,
+    /VAT 22\.05 · Gross 127\.05 · Possible duplicate/,
+  );
   await click("Clear text and findings");
   assert.equal(host.querySelector("#source").value, "");
   assert.doesNotMatch(host.textContent, /Results ·/);
@@ -109,7 +116,7 @@ test("import text, locate an input error, retry and clear revoked access", async
     [403, {}],
   ]);
   const input = host.querySelector("input[type=file]");
-  const text = "Example|INV|bad|21";
+  const text = "Example|INV|100|21\nExample|INV2|bad|21";
   Object.defineProperty(input, "files", {
     value: [new File([text], "example.txt")],
   });
@@ -126,15 +133,14 @@ test("import text, locate an input error, retry and clear revoked access", async
 });
 
 test("switching from a calculation to an AI task clears the document and findings", async (t) => {
-  const { host, click, calls } = await workspace(t, [
-    [
-      200,
-      { reviewRequired: true, items: [{ vat: 21, evidence: "Example C" }] },
-    ],
-  ]);
+  const { host, click, calls } = await workspace(t, []);
   await click("Use example");
   await click("Review text");
-  assert.match(host.textContent, /VAT 21/);
+  assert.match(host.textContent, /VAT 21\.00 · Gross 121\.00/);
+  assert.match(
+    host.textContent,
+    /VAT 22\.05 · Gross 127\.05 · Possible duplicate/,
+  );
   const picker = host.querySelector("#task");
   await act(async () => {
     picker.value = "legal.clauses";
@@ -163,14 +169,14 @@ test("rate a disagreement and restore the source order without moving the rating
           {
             line: 1,
             label: "deadline",
-            evidence: "First clause",
+            evidence: "Payment due by 1 January",
             sections: 2,
             support: 2,
           },
           {
             line: 2,
             label: "renewal",
-            evidence: "Second clause",
+            evidence: "Renewal every year",
             sections: 2,
             support: 1,
           },
@@ -188,20 +194,26 @@ test("rate a disagreement and restore the source order without moving the rating
     Object.getOwnPropertyDescriptor(
       window.HTMLTextAreaElement.prototype,
       "value",
-    ).set.call(source, "First clause\nSecond clause");
+    ).set.call(source, "Payment due by 1 January\nRenewal every year");
     source.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   await click("Review text");
   await click("Check disagreements first");
   const ratings = () => [...host.querySelectorAll("section select")];
-  assert.match(ratings()[0].closest("section").textContent, /Second clause/);
+  assert.match(
+    ratings()[0].closest("section").textContent,
+    /Renewal every year/,
+  );
   await act(async () => {
     const select = ratings()[0];
     select.value = "incorrect";
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
   });
   await click("Restore original order");
-  assert.match(ratings()[0].closest("section").textContent, /First clause/);
+  assert.match(
+    ratings()[0].closest("section").textContent,
+    /Payment due by 1 January/,
+  );
   assert.deepEqual(
     ratings().map((s) => s.value),
     ["unreviewed", "incorrect"],

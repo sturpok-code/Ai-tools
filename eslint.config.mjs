@@ -9,12 +9,4 @@ export default [
     rules: { complexity: ["error", 20] },
   },
   { files: ["web/**/*.js"], languageOptions: { globals: globals.browser } },
-  // Existing functions must not grow more complex. Remove each override when split.
-  ...Object.entries({
-    "deployment.mjs": 31,
-    "integrations/snapshots.mjs": 26,
-  }).map(([file, max]) => ({
-    files: [file],
-    rules: { complexity: ["error", max] },
-  })),
 ];
