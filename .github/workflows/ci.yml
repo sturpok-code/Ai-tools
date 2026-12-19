@@ -18,6 +18,12 @@ jobs:
           node-version: '24'
       - run: npm run setup
       - run: npm run verify
+      - run: python3 tests/accuracy/decimal_check.py
+      - name: Check browser startup, invoice accuracy, CSV and PDF loading
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/browser/bin/python" tests/browser/browser_test.py
       - run: npm audit
       - run: npm audit
         working-directory: web

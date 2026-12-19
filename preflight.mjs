@@ -1,10 +1,10 @@
 // Local configuration check only. Never print environment values or acquire tokens.
 import { accessSync, constants } from "node:fs";
 import { isAbsolute, dirname } from "node:path";
-import { deployment } from "./deployment.mjs";
-import { tasks } from "./policy.mjs";
-import { evidencePrompt } from "./prompts.mjs";
-import { historyOptions } from "./history.mjs";
+import { deployment } from "./backend/operations/deployment.mjs";
+import { tasks } from "./backend/policy/policy.mjs";
+import { evidencePrompt } from "./backend/review/prompts.mjs";
+import { historyOptions } from "./backend/operations/history.mjs";
 
 export function checkConfig(env) {
   const { mode, graph, enabled } = deployment(env);

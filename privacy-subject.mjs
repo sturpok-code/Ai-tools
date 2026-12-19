@@ -1,4 +1,4 @@
-import { openHistory } from "./history.mjs";
+import { openHistory } from "./backend/operations/history.mjs";
 import { isAbsolute } from "node:path";
 import { readFileSync } from "node:fs";
 // Offline operator utility. Use only after identity, authority and legal hold checks.

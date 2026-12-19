@@ -15,3 +15,4 @@ private-exports/
 *.log
 *.pem
 *.key
+web/public/chunks/

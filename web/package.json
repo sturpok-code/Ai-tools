@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild app.js redirect.js --bundle --minify --legal-comments=eof --outdir=public && node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.mjs')\"",
+    "build": "esbuild app.js --format=esm --splitting --chunk-names=chunks/[name]-[hash] --bundle --minify --legal-comments=eof --outdir=public && esbuild redirect.js --bundle --minify --legal-comments=eof --outdir=public && node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.mjs')\"",
     "test": "node --test"
   },
   "dependencies": {

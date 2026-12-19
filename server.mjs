@@ -1,8 +1,8 @@
-import { apiPort } from "./deployment.mjs";
+import { apiPort } from "./backend/operations/deployment.mjs";
 import { ManagedIdentityCredential } from "@azure/identity";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createServer } from "node:http";
-import { buildHandler } from "./handler.mjs";
+import { buildHandler } from "./backend/api/handler.mjs";
 
 export function apiServer(handle) {
   const server = createServer(

@@ -62,7 +62,7 @@ function distinct(data, key) {
   }
   return map;
 }
-function vector(data, asOf) {
+function vector(data) {
   requireValid(
     data?.status === "success" &&
       data?.data?.resultType === "vector" &&
@@ -86,6 +86,56 @@ export const snapshotModes = {
   "maint.schedule": "erpnext",
   "it.assets": "netbox",
 };
+function health(envelope, asOf) {
+  const cpu = vector(envelope.cpu),
+    memory = vector(envelope.memory),
+    disk = vector(envelope.disk);
+  requireValid(cpu.size === memory.size && cpu.size === disk.size);
+  return [...cpu].map(([name, value]) => [
+    name,
+    ...[value, memory.get(name), disk.get(name)].map((x) =>
+      textNumber(sample(x, asOf)),
+    ),
+  ]);
+}
+function certificates(envelope, asOf) {
+  const expiry = vector(envelope.expiry),
+    success = vector(envelope.success);
+  requireValid(expiry.size === success.size);
+  const warning = numeric(envelope.warningDays);
+  requireValid(Number.isInteger(warning) && warning <= 3650);
+  return [...expiry].map(([name, value]) => {
+    requireValid(sample(success.get(name), asOf) === 1);
+    return [
+      name,
+      day(new Date(sample(value, asOf) * 1000).toISOString().slice(0, 10)),
+      asOf,
+      warning,
+    ];
+  });
+}
+function battery(envelope) {
+  requireValid(
+    typeof envelope.data === "string" && envelope.data.length <= 20000,
+  );
+  const values = new Map();
+  for (const line of envelope.data.split(/\r?\n/)) {
+    const [key, ...rest] = line.split(": ");
+    if (["battery.charge", "battery.runtime", "ups.status"].includes(key)) {
+      requireValid(rest.length === 1 && !values.has(key));
+      values.set(key, rest[0]);
+    }
+  }
+  return [
+    [
+      field(envelope.asset),
+      numeric(values.get("battery.charge")),
+      textNumber(numeric(values.get("battery.runtime")) / 60),
+      numeric(envelope.requiredMinutes),
+      field(values.get("ups.status")),
+    ],
+  ];
+}
 export function convertSnapshot(task, envelope) {
   requireValid(
     envelope &&
@@ -119,59 +169,12 @@ export function convertSnapshot(task, envelope) {
         numeric(x.failed),
       ]);
       break;
-    case "prometheus-health": {
-      const cpu = vector(envelope.cpu, asOf),
-        memory = vector(envelope.memory, asOf),
-        disk = vector(envelope.disk, asOf);
-      requireValid(cpu.size === memory.size && cpu.size === disk.size);
-      result = [...cpu].map(([name, value]) => [
-        name,
-        ...[value, memory.get(name), disk.get(name)].map((x) =>
-          textNumber(sample(x, asOf)),
-        ),
-      ]);
-      break;
-    }
-    case "prometheus-certs": {
-      const expiry = vector(envelope.expiry, asOf),
-        success = vector(envelope.success, asOf);
-      requireValid(expiry.size === success.size);
-      const warning = numeric(envelope.warningDays);
-      requireValid(Number.isInteger(warning) && warning <= 3650);
-      result = [...expiry].map(([name, value]) => {
-        requireValid(sample(success.get(name), asOf) === 1);
-        return [
-          name,
-          day(new Date(sample(value, asOf) * 1000).toISOString().slice(0, 10)),
-          asOf,
-          warning,
-        ];
-      });
-      break;
-    }
-    case "nut": {
-      requireValid(
-        typeof envelope.data === "string" && envelope.data.length <= 20000,
-      );
-      const values = new Map();
-      for (const line of envelope.data.split(/\r?\n/)) {
-        const [key, ...rest] = line.split(": ");
-        if (["battery.charge", "battery.runtime", "ups.status"].includes(key)) {
-          requireValid(rest.length === 1 && !values.has(key));
-          values.set(key, rest[0]);
-        }
-      }
-      result = [
-        [
-          field(envelope.asset),
-          numeric(values.get("battery.charge")),
-          textNumber(numeric(values.get("battery.runtime")) / 60),
-          numeric(envelope.requiredMinutes),
-          field(values.get("ups.status")),
-        ],
-      ];
-      break;
-    }
+    case "prometheus-health":
+      return table(health(envelope, asOf));
+    case "prometheus-certs":
+      return table(certificates(envelope, asOf));
+    case "nut":
+      return table(battery(envelope));
     case "erpnext":
       // Export one row per approved maintenance task, with asset/task ID and confirmed next due date.
       // The caller must attest the complete chosen export, not an arbitrary unpaged response.
