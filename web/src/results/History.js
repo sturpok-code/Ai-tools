@@ -1,5 +1,5 @@
 import React from "react";
-import { findTask } from "../catalog.mjs";
+import { findTask } from "../../../catalog.mjs";
 const h = React.createElement;
 
 export function History({ lv, t, button, history, onRefresh }) {

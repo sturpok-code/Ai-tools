@@ -7,13 +7,13 @@ import {
   Title1,
 } from "@fluentui/react-components";
 const h = React.createElement;
-import { findTask } from "../catalog.mjs";
-import { reviewMessage } from "./input.js";
-import { formats } from "./reports.js";
-import { Results } from "./Results.js";
-import { History } from "./History.js";
+import { findTask } from "../../../catalog.mjs";
+import { reviewMessage } from "../imports/input.js";
+import { formats } from "../results/reports.js";
+import { Results } from "../results/Results.js";
+import { History } from "../results/History.js";
 import { TaskPicker } from "./TaskPicker.js";
-import { SourceEditor } from "./SourceEditor.js";
+import { SourceEditor } from "../imports/SourceEditor.js";
 import { useWorkspace } from "./useWorkspace.js";
 export function App({ auth, scopes, config }) {
   const [lv, language] = useState(navigator.language.startsWith("lv"));

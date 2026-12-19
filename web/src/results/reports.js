@@ -1,4 +1,4 @@
-import { infraFormats } from "../infrastructure-catalog.mjs";
+import { infraFormats } from "../../../infrastructure-catalog.mjs";
 export const formats = {
   ...infraFormats,
   "legal.compare": [

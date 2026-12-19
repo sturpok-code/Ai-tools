@@ -1,9 +1,9 @@
 import React from "react";
 import { Textarea } from "@fluentui/react-components";
-import { snapshotModes } from "../integrations/snapshots.mjs";
+import { snapshotModes } from "../../../integrations/snapshots.mjs";
 const h = React.createElement;
-import { formats, examplesLV } from "./reports.js";
-import { Timing } from "./Timing.js";
+import { formats, examplesLV } from "../results/reports.js";
+import { Timing } from "../results/Timing.js";
 export function SourceEditor({
   task,
   lv,

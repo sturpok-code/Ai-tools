@@ -4,7 +4,7 @@ import { DOMParser } from "@xmldom/xmldom";
 import { zipSync, strToU8 } from "fflate";
 import { readFile, graphImport } from "./files.js";
 import { normalizeReviewText, reviewMessage } from "./input.js";
-import { clean } from "../policy.mjs";
+import { clean } from "../../../policy.mjs";
 
 globalThis.DOMParser = DOMParser;
 
@@ -73,7 +73,7 @@ test("400, 422 and 429 produce distinct English and Latvian messages", () => {
       3,
     );
 });
-import { priority, spreadsheet, summarize } from "./pilot.js";
+import { priority, spreadsheet, summarize } from "../results/pilot.js";
 test("Order conflicting sections before single and repeated matches", () => {
   assert.deepEqual(
     [
@@ -111,11 +111,11 @@ test("Paired time includes losses and flags quality issues", () => {
 });
 
 import { GlobalWorkerOptions } from "pdfjs-dist";
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { parsers } from "prettier/plugins/babel";
-import { catalog } from "../catalog.mjs";
-import { calculate } from "../calculations.mjs";
-import { formats, examplesLV } from "./reports.js";
+import { catalog } from "../../../catalog.mjs";
+import { calculate } from "../../../calculations.mjs";
+import { formats, examplesLV } from "../results/reports.js";
 import { messages } from "./input.js";
 
 test("An actual textless PDF returns the bilingual scan error", async () => {
@@ -187,11 +187,10 @@ test("English and Latvian message keys, tool names, labels and hints match", () 
   }
   // Existing React components express each translation as t(English, Latvian).
   let count = 0;
-  for (const file of readdirSync(new URL(".", import.meta.url))) {
+  const root = new URL("../../", import.meta.url);
+  for (const file of globSync(["*.js", "src/**/*.js"], { cwd: root })) {
     if (!file.endsWith(".js") || file.endsWith(".test.js")) continue;
-    const ast = parsers.babel.parse(
-      readFileSync(new URL(file, import.meta.url), "utf8"),
-    );
+    const ast = parsers.babel.parse(readFileSync(new URL(file, root), "utf8"));
     function visit(node) {
       if (!node || typeof node !== "object") return;
       if (node.type === "CallExpression" && node.callee.name === "t") {

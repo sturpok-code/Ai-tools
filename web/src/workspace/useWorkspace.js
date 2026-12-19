@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { normalizeReviewText } from "./input.js";
-import { signIn, signOut } from "./session.js";
-import { createPost, submitReview } from "./reviewApi.js";
-import { localImport, listFiles, remoteImport } from "./imports.js";
+import { normalizeReviewText } from "../imports/input.js";
+import { signIn, signOut } from "../auth/session.js";
+import { createPost, submitReview } from "../api/reviewApi.js";
+import { localImport, listFiles, remoteImport } from "../imports/imports.js";
 export function useWorkspace(auth, scopes, config) {
   const [account, setAccount] = useState(null);
   const [access, setAccess] = useState({ available: [] });

@@ -151,3 +151,59 @@ test("switching from a calculation to an AI task clears the document and finding
   );
   assert.equal(calls.length, 2);
 });
+
+test("rate a disagreement and restore the source order without moving the rating", async (t) => {
+  const { host, click } = await workspace(t, [
+    [
+      200,
+      {
+        reviewRequired: true,
+        coverage: { ranges: [[1, 2]], lines: 2, models: ["mock"] },
+        items: [
+          {
+            line: 1,
+            label: "deadline",
+            evidence: "First clause",
+            sections: 2,
+            support: 2,
+          },
+          {
+            line: 2,
+            label: "renewal",
+            evidence: "Second clause",
+            sections: 2,
+            support: 1,
+          },
+        ],
+      },
+    ],
+  ]);
+  await act(async () => {
+    const task = host.querySelector("#task");
+    task.value = "legal.clauses";
+    task.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  const source = host.querySelector("#source");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(source, "First clause\nSecond clause");
+    source.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await click("Review text");
+  await click("Check disagreements first");
+  const ratings = () => [...host.querySelectorAll("section select")];
+  assert.match(ratings()[0].closest("section").textContent, /Second clause/);
+  await act(async () => {
+    const select = ratings()[0];
+    select.value = "incorrect";
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  await click("Restore original order");
+  assert.match(ratings()[0].closest("section").textContent, /First clause/);
+  assert.deepEqual(
+    ratings().map((s) => s.value),
+    ["unreviewed", "incorrect"],
+  );
+});
