@@ -30,3 +30,22 @@ test("restricted labelled synthetic fields are denied", () => {
  assert.equal(privacyAllowed("Review medical diagnosis policy"), true);
  assert.deepEqual(classifyPrivacy("demo@example.invalid").indicators, ["email"]);
 });
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+test("retention never purges another tenant", () => {
+ const dir=mkdtempSync(join(tmpdir(),"mi-history-"));
+ const path=join(dir,"history.db");
+ const env={MI_HISTORY_KEY:"ab".repeat(32),MI_HISTORY_DAYS:"1"};
+ try {
+  const a=openHistory(path,"a",env); a.close();
+  const raw=new DatabaseSync(path);
+  raw.prepare("INSERT INTO reviews_v2 VALUES(?,?,?,?,?)").run("b","owner","task",0,1);
+  raw.close();
+  const again=openHistory(path,"a",env); again.close();
+  const check=new DatabaseSync(path);
+  try { assert.equal(check.prepare("SELECT count(*) AS n FROM reviews_v2 WHERE tenant=?").get("b").n,1); } finally {check.close();}
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
