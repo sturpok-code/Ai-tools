@@ -33,7 +33,7 @@ switch (process.argv[2]) {
       "--test-coverage-functions=82",
       "--test-coverage-exclude=**/node_modules/**",
       "--test-coverage-exclude=**/*.test.*",
-      "--test-coverage-exclude=test.mjs",
+      "--test-coverage-exclude=**/test.mjs",
       "--test-coverage-exclude=web/public/**",
       ...all,
     ]);

@@ -1,3 +1,5 @@
+import { calculate } from "../../../backend/calculations/calculations.mjs";
+import { localImport } from "../imports/imports.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -61,7 +63,7 @@ test("structured results offer CSV without AI controls", () => {
   const html = render(Results, {
     task,
     spec: findTask(task),
-    items: [{ vat: 21, evidence: "Example C" }],
+    items: calculate(task, "Sample|INV-01|100|21"),
   });
   assert.match(html, /VAT 21/);
   assert.match(html, /Save CSV by input row/);
@@ -82,4 +84,71 @@ test("history hides absent data and only shows totals supplied by the API", () =
   const admin = render(History, { history }, true);
   assert.match(admin, /Administrators · pārbaudes 7 dienās/);
   assert.match(admin, /Līguma saistības un termiņi · 5/);
+});
+
+function renderCalculation(task, source, lv = false) {
+  return render(
+    Results,
+    { task, spec: findTask(task), items: calculate(task, source) },
+    lv,
+  );
+}
+
+test("KPI and asset summaries count source rows by outcome", () => {
+  const kpi = renderCalculation(
+    "management.kpi",
+    "A|1|2\nB|10|10\nC|3|2\nD|1|3",
+  );
+  assert.match(kpi, /Above \/ equal \/ below target · 2 \/ 1 \/ 1/);
+  const assets = renderCalculation(
+    "it.assets",
+    "A|IT|Active\nB|IT|Repair\nC|IT|Active",
+  );
+  assert.match(assets, /Active · 2/);
+  assert.match(assets, /Repair · 1/);
+});
+
+test("snapshot import preserves report date and flags only stale or missing updates", async () => {
+  const task = "infra.updates";
+  const asOf = "2026-03-08";
+  const file = new File(
+    [
+      JSON.stringify({
+        mode: "wsus",
+        asOf,
+        data: [
+          { device: "Alpha", lastReported: "2026-03-01", needed: 0, failed: 0 },
+          { device: "Beta", lastReported: "2026-02-28", needed: 0, failed: 0 },
+          { device: "Gamma", lastReported: asOf, needed: 2, failed: 1 },
+        ],
+      }),
+    ],
+    "report.json",
+  );
+  const { text, snapshot } = await localImport(task, file);
+  assert.deepEqual(snapshot, { mode: "wsus", asOf });
+  const items = calculate(task, text);
+  assert.deepEqual(
+    items.map((x) => [x.label, x.ageDays, x.needed, x.failed, x.screening]),
+    [
+      ["Alpha", 7, 0, 0, "ok"],
+      ["Beta", 8, 0, 0, "review"],
+      ["Gamma", 0, 2, 1, "review"],
+    ],
+  );
+  assert.match(renderCalculation(task, text), /Rows requiring review · 2 \/ 3/);
+  assert.match(
+    renderCalculation(task, text, true),
+    /Jāpārbauda rindas · 2 \/ 3/,
+  );
+  await assert.rejects(localImport("finance.vat", file));
+});
+
+test("inclusive schedule widths account for leap day", () => {
+  const html = renderCalculation(
+    "project.schedule",
+    "First|2028-02-28|2028-02-29\nSecond|2028-03-01|2028-03-02",
+  );
+  assert.match(html, /margin-left:0%;width:50%/);
+  assert.match(html, /margin-left:50%;width:50%/);
 });
