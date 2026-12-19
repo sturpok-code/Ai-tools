@@ -1,13 +1,13 @@
 import { check as need } from "../calculations/rows.mjs";
 import {
   num,
-  integer,
+  fixed,
   percent,
   date,
   age,
   remaining,
-  round,
-  ratio,
+  twoDecimals,
+  serviceLevel,
   status,
   days,
 } from "./infra-values.mjs";
@@ -57,14 +57,12 @@ export const operations = {
     4,
     [2, 3, 4],
     ([, total, good, target]) => {
-      const n = integer(total, 2),
-        g = integer(good, 3),
-        availabilityPct = ratio(g, n);
-      return {
-        availabilityPct,
-        missed: n - g,
-        screening: status((g / n) * 100 < percent(target, 4)),
-      };
+      const { percentage, missed, screening } = serviceLevel(
+        total,
+        good,
+        target,
+      );
+      return { availabilityPct: percentage, missed, screening };
     },
   ],
   "infra.ups": [
@@ -87,15 +85,22 @@ export const operations = {
     4,
     [2, 3, 4],
     ([, used, capacity, growth]) => {
-      const u = num(used, 2),
-        c = num(capacity, 3),
-        g = num(growth, 4);
-      need(c > 0 && u <= c, 3);
+      const u = fixed(used, 2, 4),
+        c = fixed(capacity, 3, 4),
+        g = fixed(growth, 4, 4);
+      need(c > 0n && u <= c, 3);
+      const remainingSpace = c - u;
       return {
-        diskPct: ratio(u, c),
+        diskPct: twoDecimals(100n * u, c),
         monthsToFull:
-          u === c ? 0 : g === 0 ? "no positive growth" : round((c - u) / g),
-        screening: status(u / c >= 0.9 || (g > 0 && (c - u) / g <= 3)),
+          u === c
+            ? 0
+            : g === 0n
+              ? "no positive growth"
+              : twoDecimals(remainingSpace, g),
+        screening: status(
+          10n * u >= 9n * c || (g > 0n && remainingSpace <= 3n * g),
+        ),
       };
     },
   ],

@@ -1,13 +1,11 @@
 import { check as need } from "../calculations/rows.mjs";
 import {
   day,
-  num,
   integer,
-  percent,
   date,
   remaining,
-  round,
-  ratio,
+  twoDecimals,
+  serviceLevel,
   status,
   days,
   fixed,
@@ -42,19 +40,19 @@ export const maintenance = {
     4,
     [2, 3, 4],
     ([, scheduled, downtime, failures]) => {
-      const s = num(scheduled, 2),
-        d = num(downtime, 3),
-        f = integer(failures, 4),
-        availabilityPct = ratio(s - d, s);
+      const s = fixed(scheduled, 2, 4),
+        d = fixed(downtime, 3, 4),
+        f = integer(failures, 4);
+      need(s > 0n, 2);
       need(d <= s, 3);
       return {
-        availabilityPct,
-        downtimeHours: d,
+        availabilityPct: twoDecimals((s - d) * 100n, s),
+        downtimeHours: Number(d) / 10000,
         failures: f,
         meanOperatingHoursPerFailure: f
-          ? round((s - d) / f)
+          ? twoDecimals(s - d, 10000n * BigInt(f))
           : "no failures recorded",
-        screening: status(f > 0 || d > 0),
+        screening: status(f > 0 || d > 0n),
       };
     },
   ],
@@ -87,14 +85,12 @@ export const maintenance = {
     4,
     [2, 3, 4],
     ([, due, within, target]) => {
-      const n = integer(due, 2),
-        g = integer(within, 3),
-        slaPct = ratio(g, n);
-      return {
-        slaPct,
-        missed: n - g,
-        screening: status((g / n) * 100 < percent(target, 4)),
-      };
+      const { percentage, missed, screening } = serviceLevel(
+        due,
+        within,
+        target,
+      );
+      return { slaPct: percentage, missed, screening };
     },
   ],
   "maint.cost": [

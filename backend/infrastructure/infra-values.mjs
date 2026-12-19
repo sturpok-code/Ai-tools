@@ -31,13 +31,25 @@ export function age(older, asOf, col) {
 export function remaining(d, asOf, col, asOfCol) {
   return (date(d, col) - date(asOf, asOfCol)) / day;
 }
-export function round(v, n = 2) {
-  return Number(v.toFixed(n));
+// Inputs are non-negative integers in matching units. Round only the displayed value.
+export function twoDecimals(numerator, denominator) {
+  return Number((numerator * 100n + denominator / 2n) / denominator) / 100;
 }
-export function ratio(good, total) {
-  need(total > 0, 2);
-  need(good <= total, 3);
-  return round((good / total) * 100);
+
+export function serviceLevel(total, good, target) {
+  const n = integer(total, 2),
+    g = integer(good, 3);
+  need(n > 0, 2);
+  need(g <= n, 3);
+  const targetUnits = fixed(target, 4, 4);
+  // 100 percent in ten-thousandths of a percentage point.
+  const fullScale = 1000000n;
+  need(targetUnits <= fullScale, 4);
+  return {
+    percentage: twoDecimals(BigInt(g) * 100n, BigInt(n)),
+    missed: n - g,
+    screening: status(BigInt(g) * fullScale < targetUnits * BigInt(n)),
+  };
 }
 export function status(flag) {
   return flag ? "review" : "ok";

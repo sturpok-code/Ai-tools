@@ -258,3 +258,25 @@ assert.throws(
 console.log(
   "Infrastructure arithmetic, invalid-input and all seven snapshot adapters passed",
 );
+
+// Compare exact quantities, including equality, before rounding for display.
+for (const task of ["maint.sla", "infra.network"]) {
+  for (let good = 0; good <= 100; good++) {
+    check(task, "A|100|" + good + "|" + good, "screening", "ok");
+    if (good < 100)
+      check(
+        task,
+        "A|100|" + good + "|" + good + ".0001",
+        "screening",
+        "review",
+      );
+  }
+  check(task, "A|10000|9999|99,99", "screening", "ok");
+  check(task, "A|9999999999|9999999998|100", "screening", "review");
+  assert.throws(() => one(task, "A|10|10|100.0001"), RangeError);
+}
+check("infra.capacity", "A|0.1|0.4|0.1", "screening", "review");
+check("infra.capacity", "A|0.1|0.4001|0.1", "screening", "ok");
+check("infra.capacity", "A|0.9|1|0", "screening", "review");
+check("maint.failures", "A|1.005|0|1", "meanOperatingHoursPerFailure", 1.01);
+check("maint.failures", "A|1.0001|0.0001|1", "downtimeHours", 0.0001);
