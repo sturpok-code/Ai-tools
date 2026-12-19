@@ -71,6 +71,12 @@ const services = {
   }),
   fetch: async (url, params) => {
     seen.push(url);
+    assert.equal(params.redirect, "error");
+    assert.ok(params.signal instanceof AbortSignal);
+    assert.equal(
+      params.method,
+      url.includes("graph.microsoft.com") ? "GET" : "POST",
+    );
     if (url.includes("graph.microsoft.com")) {
       assert.ok(url.startsWith("https://graph.microsoft.com/v1.0/me?"));
       assert.equal(params.headers.Authorization, "Bearer delegated");
@@ -85,6 +91,13 @@ const services = {
         userPromptAnalysis: { attackDetected: false },
         documentsAnalysis: [{ attackDetected: denied }],
       });
+    const request = JSON.parse(params.body);
+    assert.equal(request.store, false);
+    assert.equal(request.response_format.type, "json_object");
+    assert.deepEqual(
+      request.messages.map((m) => m.role),
+      ["system", "user"],
+    );
     return Response.json({
       model: "fixture-v1",
       choices: [
@@ -100,6 +113,31 @@ const services = {
     });
   },
 };
+// Invalid mode and missing service tokens must never reach the network.
+const { createMicrosoft } = await import("./microsoft.mjs");
+let attempted = false;
+const transport = {
+  ...services,
+  env: base,
+  tenant: id,
+  audience: api,
+  ManagedIdentityCredential: class {
+    getToken() {
+      return { token: " " };
+    }
+  },
+  fetch: async () => {
+    attempted = true;
+  },
+};
+assert.throws(
+  () => createMicrosoft({ ...transport, graph: "typo" }),
+  /Unknown Graph mode/,
+);
+const invalid = createMicrosoft({ ...transport, graph: "application" });
+await assert.rejects(invalid.lookupUser(id), /Missing service token/);
+assert.equal(attempted, false);
+
 let handle = buildHandler(services);
 async function run(task, status) {
   const source = "Printer contact test@example.invalid +37112345678";
