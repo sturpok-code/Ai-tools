@@ -1,25 +1,19 @@
-import { privacyAllowed } from "./privacy-policy.mjs";
 import { openLimits } from "./limits.mjs";
 import { checkConfig } from "./preflight.mjs";
-import { evidencePrompt } from "./prompts.mjs";
 import { deployment } from "./deployment.mjs";
-import { reviewEvidence, redactContacts } from "./review.mjs";
 import { createMicrosoft } from "./microsoft.mjs";
-import { calculate } from "./calculations.mjs";
 import { openHistory } from "./history.mjs";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { tenant } from "./policy.mjs";
+import { requestError, readInput } from "./validation.mjs";
 import {
-  tasks,
-  policy,
-  clean,
-  validSourceFormat,
-  cleared,
-  extract,
-  guid,
-  tenant,
-  client,
-} from "./policy.mjs";
-
+  createVerifier,
+  validIdentity,
+  hasRole,
+  permissions,
+  discover,
+} from "./authorization.mjs";
+import { createProcessor } from "./processing.mjs";
 export function buildHandler({
   ManagedIdentityCredential,
   DelegatedCredential,
@@ -30,12 +24,10 @@ export function buildHandler({
   const env = process.env;
   const audience = env.API_ID;
   const { mode, graph, skus, enabled } = deployment(env);
-  if (env.MI_REDACT_CONTACTS === "false") throw Error("Privacy minimisation cannot be disabled");
-  const redact = true;
+  if (env.MI_REDACT_CONTACTS === "false")
+    throw Error("Privacy minimisation cannot be disabled");
   const history = openHistory(env.MI_HISTORY_DB, tenant);
-  const authority = "https://login.microsoftonline.com/" + tenant;
-  const issuer = authority + "/v2.0";
-  const keys = createRemoteJWKSet(new URL(authority + "/discovery/v2.0/keys"));
+  const verify = createVerifier(createRemoteJWKSet, jwtVerify, audience);
   const microsoft = createMicrosoft({
     env,
     graph,
@@ -46,48 +38,7 @@ export function buildHandler({
     fetch,
   });
 
-  async function screen(prompt, source, phase) {
-    phase("shields");
-    const scan = await microsoft.shield(prompt, source);
-    return cleared(scan);
-  }
-
-  async function analyzeChunk(task, prompt, source) {
-    const [, ...labels] = tasks.get(task);
-    const lines = source.split("\n");
-    const result = await microsoft.classify(prompt, lines);
-    const choice = result.choices[0];
-    if (choice.finish_reason !== "stop" || choice.message.refusal)
-      throw Error();
-    const parsed = JSON.parse(choice.message.content);
-    if (
-      !parsed ||
-      Object.keys(parsed).length !== 1 ||
-      !Array.isArray(parsed.items)
-    )
-      throw Error();
-    return {
-      items: extract(JSON.stringify(parsed.items), labels, lines),
-      model: typeof result.model === "string" ? result.model : undefined,
-    };
-  }
-
-  async function analyze(task, source, res, phase) {
-    if (tasks.get(task).length === 1) return { items: calculate(task, source) };
-    if (env.MI_AI_ENABLED !== "true") throw Error();
-    const prompt = evidencePrompt(task);
-    const prepared = redact ? redactContacts(source) : source;
-    return reviewEvidence(
-      source,
-      (text) => {
-        phase("model");
-        return analyzeChunk(task, prompt, text);
-      },
-      () => res.destroyed,
-      (text) => screen(prompt, text, phase),
-      prepared,
-    );
-  }
+  const analyze = createProcessor(env, microsoft);
   const limits = openLimits(env);
   const log = env.MI_REQUEST_LOG !== "false";
   const audit = env.MI_AUDIT === "true";
@@ -141,105 +92,13 @@ export function buildHandler({
       );
     }
 
-    // Keep eight total slots. Allow a short burst to finish identity checks
-    // before treating unverified requests as eight distinct admitted users.
-    if (active >= 8 && verifying.size && waiting < 8) {
-      waiting++;
-      try {
-        await Promise.allSettled(verifying);
-      } finally {
-        waiting--;
-      }
-    }
-    if (active >= 8) return end(429);
-    active++;
-    let verification;
-    try {
-      if (req.method !== "POST" || !["/review", "/access"].includes(req.url))
-        return end(404);
-      if (req.headers["content-type"]?.split(";")[0] !== "application/json")
-        return end(415);
-      const size = Number(req.headers["content-length"]);
-      if (!Number.isInteger(size) || size < 1 || size > 160000) return end(413);
-      stage = "auth";
-      const auth = req.headers.authorization;
-      if (!auth?.startsWith("Bearer ")) return end(401);
-      verification = jwtVerify(auth.slice(7), keys, {
-        issuer,
-        audience,
-        algorithms: ["RS256"],
-        requiredClaims: ["exp", "iat", "nbf", "oid", "tid", "azp"],
-      });
-      verifying.add(verification);
-      const { payload: c } = await verification;
-      verifying.delete(verification);
-      if (
-        typeof c.oid !== "string" ||
-        !guid.test(c.oid) ||
-        c.tid !== tenant ||
-        c.azp !== client ||
-        c.ver !== "2.0" ||
-        c.idtyp === "app" ||
-        typeof c.scp !== "string" ||
-        !c.scp.split(" ").includes("MI.Run")
-      )
-        return end(403);
-      oid = c.oid;
-      if (audit)
-        userHash = createHmac("sha256", key)
-          .update(oid.toLowerCase())
-          .digest("hex");
-      stage = "limits";
-      slot = limits.acquire(oid);
-      if (slot.retry) return end(429, undefined, slot.retry);
-      stage = "input";
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const data = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
-      );
-      const discovery = req.url === "/access";
-      if (discovery) {
-        if (
-          !data ||
-          Array.isArray(data) ||
-          typeof data !== "object" ||
-          Object.keys(data).length
-        )
-          return end(400);
-      } else {
-        if (!tasks.has(data?.task)) return end(400);
-        task = data.task;
-        if (
-          Object.keys(data).length !== 2 ||
-          !validSourceFormat(data.source, 40000)
-        )
-          return end(400);
-        if (!clean(data.source, 40000) || !privacyAllowed(data.source)) return end(422);
-        const [domain] = tasks.get(task);
-        if (
-          !enabled.has(task) ||
-          !skus[domain] ||
-          !Array.isArray(c.roles) ||
-          !c.roles.includes("MI." + domain)
-        )
-          return end(403);
-      }
+    async function checkEntitlementAndReview(c, auth, data) {
       stage = "entitlement";
       const user = await microsoft.lookupUser(oid, auth.slice(7));
-      const allowed = (t) =>
-        enabled.has(t) && policy(c, t, user, skus[tasks.get(t)[0]]);
-      if (discovery) {
-        const available = [...tasks.keys()].filter(allowed);
-        if (!available.length) return end(403);
-        const admin =
-          c.roles.includes("MI.Admin") && available.includes("management.kpi");
-        return end(200, {
-          available,
-          mode,
-          redact,
-          history: history?.read(oid, admin),
-        });
+      const allowed = permissions(c, user, enabled, skus);
+      if (req.url === "/access") {
+        const access = discover(allowed, c, mode, history, oid);
+        return access ? end(200, access) : end(403);
       }
       if (!allowed(task)) return end(403);
       stage = "analysis";
@@ -262,6 +121,45 @@ export function buildHandler({
         history.record(oid, task, result.items.length);
       }
       return end(200, result);
+    }
+    // Keep eight total slots. Allow a short burst to finish identity checks
+    // before treating unverified requests as eight distinct admitted users.
+    if (active >= 8 && verifying.size && waiting < 8) {
+      waiting++;
+      try {
+        await Promise.allSettled(verifying);
+      } finally {
+        waiting--;
+      }
+    }
+    if (active >= 8) return end(429);
+    active++;
+    let verification;
+    try {
+      const error = requestError(req);
+      if (error) return end(error);
+      stage = "auth";
+      const auth = req.headers.authorization;
+      if (!auth?.startsWith("Bearer ")) return end(401);
+      verification = verify(auth);
+      verifying.add(verification);
+      const { payload: c } = await verification;
+      verifying.delete(verification);
+      if (!validIdentity(c)) return end(403);
+      oid = c.oid;
+      if (audit)
+        userHash = createHmac("sha256", key)
+          .update(oid.toLowerCase())
+          .digest("hex");
+      stage = "limits";
+      slot = limits.acquire(oid);
+      if (slot.retry) return end(429, undefined, slot.retry);
+      stage = "input";
+      const data = await readInput(req);
+      task = data.task;
+      if (data.status) return end(data.status);
+      if (task && !hasRole(c, task, enabled, skus)) return end(403);
+      return await checkEntitlementAndReview(c, auth, data);
     } catch {
       return end(stage === "auth" ? 401 : stage === "input" ? 400 : 503);
     } finally {

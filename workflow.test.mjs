@@ -157,7 +157,7 @@ console.log(
 
 for (const [task, , , , labels, sample] of catalog) {
   if (labels || task === "legal.compare") continue;
-  const normalize = items => items.map(({evidence,...rest})=>rest);
+  const normalize = items => items.map((item)=>{ const copy={...item}; delete copy.evidence; return copy; });
   assert.deepEqual(normalize(calculate(task,sample.replaceAll("|",";"))),
     normalize(calculate(task,sample)),task);
 }

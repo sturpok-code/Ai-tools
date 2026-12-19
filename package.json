@@ -9,16 +9,25 @@
   "scripts": {
     "start": "node server.mjs",
     "preflight": "node preflight.mjs",
-    "test": "node test.mjs && node flow.test.mjs && node workflow.test.mjs && node infrastructure.test.mjs && node auth.test.mjs && node pilot.test.mjs && node review.test.mjs && node --test operations.test.mjs && node --test privacy.test.mjs && node --test privacy-boundary.test.mjs",
+    "test": "node check-suites.mjs api",
     "setup": "npm ci --ignore-scripts --no-audit && npm --prefix web ci --ignore-scripts --no-audit",
     "test:web": "npm --prefix web test",
-    "verify": "npm test && npm run test:web && npm --prefix web run build",
+    "verify": "npm run lint && npm run coverage && npm --prefix web run build",
     "evaluate:sandbox": "node sandbox.mjs",
-    "evaluate": "node evaluate.mjs"
+    "evaluate": "node evaluate.mjs",
+    "lint": "eslint . --max-warnings=0",
+    "coverage": "node check-suites.mjs coverage",
+    "test:reverse": "node check-suites.mjs reverse"
   },
   "dependencies": {
     "@azure/identity": "^4.10.0",
     "diff": "^9.0.0",
     "jose": "^6.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jsdom": "^26.1.0"
   }
 }

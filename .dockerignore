@@ -19,3 +19,10 @@
 !limits.mjs
 !preflight.mjs
 !privacy-policy.mjs
+!authorization.mjs
+!processing.mjs
+!validation.mjs
+!infra-compliance.mjs
+!infra-maintenance.mjs
+!infra-operations.mjs
+!infra-values.mjs

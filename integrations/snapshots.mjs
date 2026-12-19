@@ -62,7 +62,7 @@ function distinct(data, key) {
   }
   return map;
 }
-function vector(data, asOf) {
+function vector(data) {
   requireValid(
     data?.status === "success" &&
       data?.data?.resultType === "vector" &&
@@ -120,9 +120,9 @@ export function convertSnapshot(task, envelope) {
       ]);
       break;
     case "prometheus-health": {
-      const cpu = vector(envelope.cpu, asOf),
-        memory = vector(envelope.memory, asOf),
-        disk = vector(envelope.disk, asOf);
+      const cpu = vector(envelope.cpu),
+        memory = vector(envelope.memory),
+        disk = vector(envelope.disk);
       requireValid(cpu.size === memory.size && cpu.size === disk.size);
       result = [...cpu].map(([name, value]) => [
         name,
@@ -133,8 +133,8 @@ export function convertSnapshot(task, envelope) {
       break;
     }
     case "prometheus-certs": {
-      const expiry = vector(envelope.expiry, asOf),
-        success = vector(envelope.success, asOf);
+      const expiry = vector(envelope.expiry),
+        success = vector(envelope.success);
       requireValid(expiry.size === success.size);
       const warning = numeric(envelope.warningDays);
       requireValid(Number.isInteger(warning) && warning <= 3650);

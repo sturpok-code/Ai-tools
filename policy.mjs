@@ -58,6 +58,7 @@ const latvianOverride = new RegExp(
 function clean(s, limit = 4000) {
   if (
     !validSourceFormat(s, limit) ||
+    // eslint-disable-next-line no-control-regex -- reject control characters in submitted text
     /[\p{Cf}\p{Cs}\x00-\x08\x0b-\x1f\x7f-\x9f]/u.test(s)
   )
     return false;
