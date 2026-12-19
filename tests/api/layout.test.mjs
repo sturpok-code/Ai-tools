@@ -15,6 +15,7 @@ test("backend modules stay in domain folders and the image allowlist matches", (
     "eslint.config.mjs",
     "evaluate.mjs",
     "preflight.mjs",
+    "privacy-subject.mjs",
     "sandbox.mjs",
     "server.mjs",
   ];

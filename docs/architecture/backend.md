@@ -1,6 +1,6 @@
 # Backend module map
 
-Start at [server.mjs](../../server.mjs). It exposes health checks and passes other requests to the handler. The root also retains the preflight, evaluation and test commands.
+Start at [server.mjs](../../server.mjs). It exposes health checks and passes other requests to the handler. The root also retains the preflight, evaluation, offline privacy and test commands.
 
 | Folder | Responsible for |
 | --- | --- |
